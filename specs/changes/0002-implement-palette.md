@@ -22,6 +22,8 @@
 5. **单写入方用 `library.lock`（`wx` 独占）。** 抢占失败且持有者 pid 存活则本进程只读并返回 409 `readonly`；库文件损坏同样进入只读，绝不覆盖（AC-16）。
 6. **所有正文保存留历史。** `editBody` 追加新版本，旧版本保留；新版本 `prevEffective` 记录旧版本的“对我有效”，界面只在旧版本确实标记过时提示“修改前曾有效”（AC-09、AC-11）。
 7. **本地 HTTP 接口只接受同源 + `application/json`。** 带 `Origin` 且与 `Host` 不一致直接 403；`POST /command` 的 `Content-Type` 不是 `application/json` 返回 415。原因：面板接口不校验来源时，任意网页可用 `text/plain` 简单请求绕开预检改写本机 Prompt 库；宿主页面本身需要令牌，插件路由不继承该保护。
+8. **面板用 `createPortal` 挂到 `document.body`，位置按 Composer 容器实测矩形计算。** 首次 GUI 验收反馈“面板弹出但位置/样式异常”，原因是插槽祖先可能带 transform/overflow，`position:fixed` 会被拉回祖先坐标系；改为 portal + `fixed` + `maxHeight` 上限，并优先取 `[data-composer-seat]`、回退 `[data-conversation-region="composer"]`。
+9. **管理页导入导出改为页面内交互。** 导出用 `fetch` + Blob 下载并提示条数（原先 `<a target=_blank>` 会直接把 JSON 开在新标签页，用户看到“导出异常”）；导入冲突策略改为工具条上的下拉选择（跳过/另存副本），不再依赖 `window.confirm`；新增“下载导入模板”按钮，空库时给出可执行提示。
 
 ## 验收对应
 

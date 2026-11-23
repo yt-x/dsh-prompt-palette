@@ -15,6 +15,13 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
     const { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } = React;
+    let createPortal = null;
+    try {
+      const reactDom = require('react-dom');
+      if (reactDom && typeof reactDom.createPortal === 'function') createPortal = reactDom.createPortal;
+    } catch {
+      createPortal = null;
+    }
 
     const NS = 'prompt-palette';
     const TAB_ID = '@local/dsh-prompt-palette';
@@ -70,6 +77,13 @@ window.__ModuleLoader__.load({
       'manager.copy': '另存为副本',
       'manager.saved': '已保存',
       'manager.close': '关闭',
+      'manager.template': '下载导入模板',
+      'manager.conflictMode': '导入冲突时',
+      'manager.importHint': '选一个导出文件导入；同名或同 ID 时按右侧策略处理。',
+      'manager.imported': '导入完成：新增 {added}，跳过 {skipped}，副本 {renamed}',
+      'manager.exported': '已导出 {n} 条到下载目录',
+      'manager.exportFailed': '导出失败：{message}',
+      'manager.noEntries': '还没有条目：点“新建 Prompt”，或先下载导入模板再导入。',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -317,7 +331,8 @@ window.__ModuleLoader__.load({
           return undefined;
         }
         const measure = () => {
-          const seat = document.querySelector('[data-composer-seat]');
+          const seat = document.querySelector('[data-composer-seat]')
+            ?? document.querySelector('[data-conversation-region="composer"]');
           if (!seat) {
             setAnchor(null);
             return;
@@ -325,8 +340,9 @@ window.__ModuleLoader__.load({
           const rect = seat.getBoundingClientRect();
           setAnchor({
             left: Math.max(8, rect.left),
-            width: Math.max(240, Math.min(rect.width, window.innerWidth - 16)),
+            width: Math.max(260, Math.min(rect.width, window.innerWidth - 16)),
             bottom: Math.max(8, window.innerHeight - rect.top + 8),
+            maxHeight: Math.max(200, rect.top - 24),
           });
         };
         measure();
@@ -417,12 +433,12 @@ window.__ModuleLoader__.load({
 
       if (!visible) return null;
 
-      return h('div', {
+      const panel = h('div', {
         className: 'pp-panel',
         ref: listRef,
         onKeyDown,
         style: anchor
-          ? { position: 'fixed', left: anchor.left + 'px', width: anchor.width + 'px', bottom: anchor.bottom + 'px' }
+          ? { position: 'fixed', left: anchor.left + 'px', width: anchor.width + 'px', bottom: anchor.bottom + 'px', maxHeight: anchor.maxHeight + 'px', zIndex: 2147483000 }
           : { position: 'absolute', left: '0px', right: '0px', bottom: 'calc(100% + 8px)' },
       },
         h('div', { className: 'pp-panel__head' },
@@ -484,6 +500,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'pp-panel__foot' }, runtime.t('palette.hint')),
       );
+      return createPortal ? createPortal(panel, document.body) : panel;
     }
 
     function PromptButton(props) {
@@ -513,6 +530,7 @@ window.__ModuleLoader__.load({
       const [creating, setCreating] = useState(false);
       const [variantName, setVariantName] = useState('');
       const [notice, setNotice] = useState(null);
+      const [conflictMode, setConflictMode] = useState('skip');
       const fileRef = useRef(null);
 
       useEffect(() => { loadState().catch(() => {}); }, []);
@@ -573,11 +591,60 @@ window.__ModuleLoader__.load({
           setNotice('导入文件不是合法 JSON');
           return;
         }
-        const conflict = window.confirm(`${runtime.t('manager.conflict')}\n\n确定 = 另存为副本，取消 = 跳过冲突`) ? 'copy' : 'skip';
+        const conflict = conflictMode === 'copy' ? 'copy' : 'skip';
         await guard(async () => {
           const out = await runCommand({ type: 'importEntries', payload, conflict });
-          setNotice(`导入完成：新增 ${out.result.added}，跳过 ${out.result.skipped}，副本 ${out.result.renamed}`);
+          setNotice(runtime.t('manager.imported')
+            .replace('{added}', String(out.result.added))
+            .replace('{skipped}', String(out.result.skipped))
+            .replace('{renamed}', String(out.result.renamed)));
         });
+      };
+
+      const download = (name, text) => {
+        const blob = new Blob([text], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = name;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      };
+
+      const exportFile = () => guard(async () => {
+        const response = await fetch(`${API_BASE}/export`, { headers: { accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+        download(`prompt-palette-${stamp}.json`, JSON.stringify(payload, null, 2));
+        setNotice(runtime.t('manager.exported').replace('{n}', String(payload.entries?.length ?? 0)));
+      });
+
+      const templateFile = () => {
+        const payload = {
+          schemaVersion: 1,
+          exportedAt: new Date().toISOString(),
+          entries: [
+            {
+              title: '示例：第一性原理',
+              scene: '通用',
+              source: 'user',
+              favorite: false,
+              variants: [
+                {
+                  name: '',
+                  versions: [
+                    { text: '用第一性原理拆解这个问题：先列出不可再分的事实，再从事实重新推导结论。', effective: false, prevEffective: false },
+                  ],
+                },
+              ],
+            },
+          ],
+        };
+        download('prompt-palette-template.json', JSON.stringify(payload, null, 2));
+        setNotice(runtime.t('manager.importHint'));
       };
 
       const row = (entry) => h('button', {
@@ -642,7 +709,18 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pp-manager__bar' },
           h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: () => setCreating((v) => !v), disabled: data.readonly }, runtime.t('manager.new')),
           h('button', { type: 'button', className: 'pp-btn', onClick: () => fileRef.current?.click(), disabled: data.readonly }, runtime.t('manager.import')),
-          h('a', { className: 'pp-btn', href: `${API_BASE}/export`, target: '_blank', rel: 'noreferrer' }, runtime.t('manager.export')),
+          h('select', {
+            className: 'pp-input pp-select',
+            value: conflictMode,
+            title: runtime.t('manager.conflict'),
+            onChange: (e) => setConflictMode(e.target.value),
+            style: { width: 'auto' },
+          },
+            h('option', { value: 'skip' }, runtime.t('manager.skip')),
+            h('option', { value: 'copy' }, runtime.t('manager.copy')),
+          ),
+          h('button', { type: 'button', className: 'pp-btn', onClick: exportFile }, runtime.t('manager.export')),
+          h('button', { type: 'button', className: 'pp-btn', onClick: templateFile }, runtime.t('manager.template')),
           h('input', { ref: fileRef, type: 'file', accept: 'application/json', style: { display: 'none' }, onChange: (e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; } }),
           data.readonly ? h('span', { className: 'pp-badge pp-badge--warn' }, runtime.t('palette.readonly').replace('{reason}', data.reason ?? '')) : null,
         ),
@@ -655,7 +733,7 @@ window.__ModuleLoader__.load({
         ) : null,
         h('div', { className: 'pp-manager__body' },
           h('div', { className: 'pp-manager__list' },
-            live.length === 0 && archived.length === 0 ? h('div', { className: 'pp-hint' }, runtime.t('manager.empty')) : null,
+            live.length === 0 && archived.length === 0 ? h('div', { className: 'pp-hint' }, runtime.t('manager.noEntries')) : null,
             live.map(row),
             archived.length ? h('div', { className: 'pp-section__title' }, runtime.t('manager.archived')) : null,
             archived.map(row),
