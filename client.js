@@ -325,53 +325,67 @@ window.__ModuleLoader__.load({
 
       const visible = state.open && state.sessionId === sessionId;
 
+      const anchorRef = useRef(null);
       useEffect(() => {
         if (!visible) {
+          anchorRef.current = null;
           setAnchor(null);
           return undefined;
         }
+        const COM = '[data-conversation-region="composer"]';
+        let frame = 0;
         const measure = () => {
-          const COM = '[data-conversation-region="composer"]';
+          frame = 0;
           const seat = document.querySelector('[data-composer-seat]') ?? document.querySelector(COM);
           const field = document.querySelector(`${COM} [contenteditable="true"]`)
             ?? document.querySelector(`${COM} textarea`);
           const box = field ?? seat;
           if (!box) {
-            setAnchor(null);
+            if (anchorRef.current !== null) {
+              anchorRef.current = null;
+              setAnchor(null);
+            }
             return;
           }
           const rect = box.getBoundingClientRect();
           const seatRect = (seat ?? box).getBoundingClientRect();
-          if (rect.width < 40) {
-            setAnchor(null);
-            return;
-          }
-          setAnchor({
-            left: Math.max(8, rect.left),
-            width: Math.max(260, Math.min(rect.width, window.innerWidth - 16)),
-            bottom: Math.max(8, window.innerHeight - seatRect.top + 8),
-            maxHeight: Math.max(200, seatRect.top - 24),
-          });
+          if (rect.width < 40) return;
+          const next = {
+            left: Math.round(Math.max(8, rect.left)),
+            width: Math.round(Math.max(260, Math.min(rect.width, window.innerWidth - 16))),
+            bottom: Math.round(Math.max(8, window.innerHeight - seatRect.top + 8)),
+            maxHeight: Math.round(Math.max(200, seatRect.top - 24)),
+          };
+          const prev = anchorRef.current;
+          // 只在实测值真的变化时才 setState，避免每次轮询都重渲染整块面板造成卡顿。
+          if (prev && prev.left === next.left && prev.width === next.width && prev.bottom === next.bottom && prev.maxHeight === next.maxHeight) return;
+          anchorRef.current = next;
+          setAnchor(next);
+        };
+        const schedule = () => {
+          if (frame) return;
+          frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measure) : (setTimeout(measure, 16), 1);
         };
         measure();
-        // 布局会随侧栏开合、窗口变化而变，面板打开期间持续跟随，避免宽度/位置滞后。
-        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measure) : 0;
-        window.addEventListener?.('resize', measure);
+        window.addEventListener?.('resize', schedule);
         let observer = null;
         try {
           if (typeof ResizeObserver !== 'undefined') {
-            observer = new ResizeObserver(measure);
-            observer.observe(document.body);
+            observer = new ResizeObserver(schedule);
+            // 侧栏开合改变的是内容容器宽度，不是 body 尺寸，因此观察这几层。
+            for (const node of [document.querySelector('[data-composer-seat]'), document.querySelector('[data-conversation-content]'), document.querySelector(COM)]) {
+              if (node) observer.observe(node);
+            }
           }
         } catch {
           observer = null;
         }
-        const timer = setInterval(measure, 500);
+        const settle = [80, 240].map((delay) => setTimeout(schedule, delay));
         return () => {
-          if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
-          window.removeEventListener?.('resize', measure);
+          if (frame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+          window.removeEventListener?.('resize', schedule);
           if (observer) observer.disconnect();
-          clearInterval(timer);
+          settle.forEach((id) => clearTimeout(id));
         };
       }, [visible]);
       useEffect(() => {
@@ -914,3 +928,4 @@ window.__ModuleLoader__.load({
     };
   },
 });
+
