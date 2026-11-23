@@ -193,6 +193,20 @@ export function apply(ctx) {
       const url = new URL(req.url ?? '/', 'http://127.0.0.1');
       const route = url.pathname.slice(API_PREFIX.length) || '/';
       try {
+        // 只接受同源页面发起的请求：浏览器跨站请求会带 Origin，直接拒绝，避免任意网页改写本地库。
+        const origin = req.headers?.origin;
+        if (origin) {
+          let originHost = '';
+          try {
+            originHost = new URL(origin).host;
+          } catch {
+            originHost = '';
+          }
+          if (!originHost || originHost !== req.headers?.host) {
+            sendJson(res, 403, { ok: false, code: 'forbidden-origin', message: '仅允许同源页面访问' });
+            return;
+          }
+        }
         if (req.method === 'GET' && route === '/state') {
           sendJson(res, 200, { ok: true, ...store.snapshot() });
           return;
@@ -206,6 +220,11 @@ export function apply(ctx) {
           return;
         }
         if (req.method === 'POST' && route === '/command') {
+          const contentType = String(req.headers?.['content-type'] ?? '');
+          if (!contentType.toLowerCase().startsWith('application/json')) {
+            sendJson(res, 415, { ok: false, code: 'unsupported-media-type', message: '请求体必须是 application/json' });
+            return;
+          }
           const text = await readBody(req);
           let parsed;
           try {

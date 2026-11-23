@@ -21,6 +21,7 @@
 4. **存储用 `node:fs` 直接写 `$DSH_HOME/storages/prompt-palette/library.json`。** 该目录由 storage-json 的 root 推导而来，天然跨 Profile 共享（AC-12、AC-17、AC-18）；不引入 zod 与 storage-domain。写入走临时文件 + rename 原子替换。
 5. **单写入方用 `library.lock`（`wx` 独占）。** 抢占失败且持有者 pid 存活则本进程只读并返回 409 `readonly`；库文件损坏同样进入只读，绝不覆盖（AC-16）。
 6. **所有正文保存留历史。** `editBody` 追加新版本，旧版本保留；新版本 `prevEffective` 记录旧版本的“对我有效”，界面只在旧版本确实标记过时提示“修改前曾有效”（AC-09、AC-11）。
+7. **本地 HTTP 接口只接受同源 + `application/json`。** 带 `Origin` 且与 `Host` 不一致直接 403；`POST /command` 的 `Content-Type` 不是 `application/json` 返回 415。原因：面板接口不校验来源时，任意网页可用 `text/plain` 简单请求绕开预检改写本机 Prompt 库；宿主页面本身需要令牌，插件路由不继承该保护。
 
 ## 验收对应
 
@@ -48,9 +49,17 @@
 
 ## 验证结果
 
-- `node --test`（项目根）：24 项全部通过（15 项模型、7 项搜索、2 项 host 接口）。
+- `node --test`（项目根）：25 项全部通过（15 项模型、7 项搜索、2 项 host 接口、1 项同源/JSON 守卫）。
 - `node --check client.js`、`node --check index.js`：语法通过。
-- 尚未完成：把插件装进 `profiles/desktop` 并在真实 GUI 里跑 AC-01、02、04、05、06、07、08；这一步会改动 Profile，需要用户确认并重启 Harness。
+- 已安装到 `profiles/desktop/node_modules/@local/dsh-prompt-palette`（6 个运行时文件 SHA-256 与源目录一致），并在该 Profile `cordis.patch.yml` 追加 `insert: prompt-palette`（改动前备份）。用户重启 Harness 后 host 半区确认加载。
+- 真实接口验收（`http://127.0.0.1:2404/__prompt-palette/api`，executed）：
+  - `GET /state` → 200，`ok:true`、`rev:0`、`entries:[]`、`readonly:false`（AC-17 干净 DSH_HOME 初始化空库）。
+  - `POST /command createEntry` → 200 `rev:1`；随后 `GET /state` 显示 1 条、正文 7 字（创建与持久化）。
+  - `POST /command deleteEntry`（带 `baseRev`）→ 200 `rev:2`、条目清空；用旧 `baseRev:0` 重放 → 409 `conflict`（AC-16 冲突不静默覆盖）。
+  - `GET /export` → 200，`schemaVersion:1`、`entries:1`（AC-15 导出）。
+  - 落盘位置确认：`C:\Users\xytcs\AppData\Roaming\dsh-desktop\harness\storages\prompt-palette\library.json`，含 `rev:2` 与空 `entries`（AC-12 路径）。
+  - 说明：本轮真实运行跑在加固前的 host 进程内；同源/JSON 守卫由 `test/host-guard.test.js` 新测试覆盖，需下次重启后生效。
+- 未完成（`not-run`，需用户在 GUI 内目视）：AC-01、02、04、05、06、08（Tab 打开、工具栏按钮、Esc、空库/无结果、插入原子失败、焦点回落），以及 AC-18 多 Profile 共享。
 - 未内置任何作者原文；`specs/changes/0001` 只保留非原文摘要。
 
 ## 未做
