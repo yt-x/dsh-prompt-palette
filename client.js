@@ -331,23 +331,48 @@ window.__ModuleLoader__.load({
           return undefined;
         }
         const measure = () => {
-          const seat = document.querySelector('[data-composer-seat]')
-            ?? document.querySelector('[data-conversation-region="composer"]');
-          if (!seat) {
+          const COM = '[data-conversation-region="composer"]';
+          const seat = document.querySelector('[data-composer-seat]') ?? document.querySelector(COM);
+          const field = document.querySelector(`${COM} [contenteditable="true"]`)
+            ?? document.querySelector(`${COM} textarea`);
+          const box = field ?? seat;
+          if (!box) {
             setAnchor(null);
             return;
           }
-          const rect = seat.getBoundingClientRect();
+          const rect = box.getBoundingClientRect();
+          const seatRect = (seat ?? box).getBoundingClientRect();
+          if (rect.width < 40) {
+            setAnchor(null);
+            return;
+          }
           setAnchor({
             left: Math.max(8, rect.left),
             width: Math.max(260, Math.min(rect.width, window.innerWidth - 16)),
-            bottom: Math.max(8, window.innerHeight - rect.top + 8),
-            maxHeight: Math.max(200, rect.top - 24),
+            bottom: Math.max(8, window.innerHeight - seatRect.top + 8),
+            maxHeight: Math.max(200, seatRect.top - 24),
           });
         };
         measure();
+        // 布局会随侧栏开合、窗口变化而变，面板打开期间持续跟随，避免宽度/位置滞后。
+        const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(measure) : 0;
         window.addEventListener?.('resize', measure);
-        return () => window.removeEventListener?.('resize', measure);
+        let observer = null;
+        try {
+          if (typeof ResizeObserver !== 'undefined') {
+            observer = new ResizeObserver(measure);
+            observer.observe(document.body);
+          }
+        } catch {
+          observer = null;
+        }
+        const timer = setInterval(measure, 500);
+        return () => {
+          if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
+          window.removeEventListener?.('resize', measure);
+          if (observer) observer.disconnect();
+          clearInterval(timer);
+        };
       }, [visible]);
       useEffect(() => {
         if (visible) {
