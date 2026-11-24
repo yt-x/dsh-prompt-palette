@@ -12,12 +12,12 @@
 
 ## 当前状态
 
-版本 `0.2.0`，已装入 `profiles/desktop/node_modules/@local/dsh-prompt-palette` 并在该 Profile `cordis.patch.yml` 登记，host 与 client 半区均加载。`node --test` 26 项通过，`python tools/verify_docs.py .` 全部通过，提交前钩子已生效。GUI 五项验收通过；AC-18 双进程与真实库只读复核通过；AC-19/20 由真实 Profile 的升级、回退、再升级三次替换验证，库 `rev:5`、1 条、哈希不变。私人导入包位于仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`（10 条，已用 `importEntries` 校验可导入），作者原文不入库、不入插件制品。
+版本 `0.2.0`，已装入 `profiles/desktop/node_modules/@local/dsh-prompt-palette` 并在该 Profile `cordis.patch.yml` 登记，host 与 client 半区均加载。`node --test` 26 项通过，`python tools/verify_docs.py .` 全部通过，提交前钩子已生效。GUI 五项验收通过；AC-18 双进程与真实库只读复核通过；AC-19/20 由真实 Profile 的升级、回退、再升级三次替换验证，库 `rev:5`、1 条、哈希不变。私人导入包位于仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`（10 条，`importEntries` 校验 `added:10`），已通过运行中接口导入本机库，现库 `rev:6`、11 条；作者原文不入库、不入插件制品。
 
 ## 下一步
 
-1. 【试用】在管理页导入私人包后开始两周自然使用 —— 记录复用次数与修改幅度，满 10 次且多数只小改再评估扩功能。
-2. 【数据】把私人导入包导入本机库 —— 管理页「导入」选择上述 JSON，冲突策略选「跳过」。
+1. 【试用】开始两周自然使用并观察复用效果 —— 每次成功插入自动计数，人工记录是否只小改；满 10 次且多数只小改再评估扩功能。
+2. 【内容】开启 Chrome 的 OpenCLI 扩展后核对 10 条作者原文措辞 —— `opencli weixin download --url <文章>` 取 Markdown，与 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json` 逐条比对，有差异只改该仓库外文件。
 3. 【内容】作者精选许可仅限私下使用 —— 任何提交前确认公开仓库、源码包、文档包与插件制品不含原文。
 
 ## 阻塞
