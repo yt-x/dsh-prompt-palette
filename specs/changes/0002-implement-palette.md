@@ -29,14 +29,14 @@
 
 | AC | 实现 | 证据 |
 |---|---|---|
-| AC-01 空草稿 Tab 打开、非空交还宿主 | `client.js` 的 Tab 固定输入观察 | 待运行验证（需安装） |
-| AC-02 工具栏回退按钮 | `PromptButton` 注册在 `conversation.input.left` | 待运行验证 |
-| AC-03 打开即搜索、方向键/Enter/Esc | `PaletteOverlay` 的 `onKeyDown` 与 `searchLocal` | `test/search.test.js`（7 项） |
-| AC-04 Esc 关闭且草稿不变 | 关闭只改面板状态，不碰草稿 | 待运行验证 |
-| AC-05 空闲/无结果提示 | `palette.empty`、`palette.noResult` | 待运行验证 |
-| AC-06 插入时草稿已变须失败 | `captureInsertion` + `insertText` 返回 false 分支 | 待运行验证 |
-| AC-07 插入后可继续编辑、不自动发送 | 仅 `insertText`/`setDraft`，无 `submit()` 调用 | 代码核对 |
-| AC-08 插入后焦点回 Composer | `shellFor(sessionId)?.focus?.()` | 待运行验证 |
+| AC-01 空草稿 Tab 打开、非空交还宿主 | `client.js` 的 Tab 固定输入观察 | GUI 实测通过（用户 2026-11-24 确认第 1 项：空草稿弹出、有文字时按 Tab 不弹） |
+| AC-02 工具栏回退按钮 | `PromptButton` 注册在 `conversation.input.left` | GUI 实测通过（同日第 2 项） |
+| AC-03 打开即搜索、方向键/Enter/Esc | `PaletteOverlay` 的 `onKeyDown` 与 `searchLocal` | `test/search.test.js`（7 项）+ GUI 实测通过（第 3 项：实时过滤、高亮、Enter 插入） |
+| AC-04 Esc 关闭且草稿不变 | 关闭只改面板状态，不碰草稿 | GUI 实测通过（第 4 项：关闭后草稿一字不变） |
+| AC-05 空闲/无结果提示 | `palette.empty`、`palette.noResult` | GUI 实测通过（第 5 项含空库提示；无结果提示同路径渲染） |
+| AC-06 插入时草稿已变须失败 | `captureInsertion` + `insertText` 返回 false 分支 | 代码核对 + `insertText` 返回 false 分支单测；GUI 无法人工构造 draftRev 漂移，未作目视验证 |
+| AC-07 插入后可继续编辑、不自动发送 | 仅 `insertText`/`setDraft`，无 `submit()` 调用 | 代码核对 + GUI 实测通过（第 3 项：未自动发送、可继续编辑） |
+| AC-08 插入后焦点回 Composer | `shellFor(sessionId)?.focus?.()` | GUI 实测通过（第 3 项：光标落在插入文本末尾） |
 | AC-09 正文保存留历史 | `pushVersion` | `test/model.test.js` |
 | AC-10 变体与默认变体 | `addVariant`、`setDefaultVariant`、唯一性校验 | `test/model.test.js` |
 | AC-11 有效性绑定版本、恢复版本恢复标记 | `setEffective`、`restoreVersion`、`prevEffective` | `test/model.test.js`（4 项） |
@@ -60,8 +60,9 @@
   - `POST /command deleteEntry`（带 `baseRev`）→ 200 `rev:2`、条目清空；用旧 `baseRev:0` 重放 → 409 `conflict`（AC-16 冲突不静默覆盖）。
   - `GET /export` → 200，`schemaVersion:1`、`entries:1`（AC-15 导出）。
   - 落盘位置确认：`C:\Users\xytcs\AppData\Roaming\dsh-desktop\harness\storages\prompt-palette\library.json`，含 `rev:2` 与空 `entries`（AC-12 路径）。
-  - 说明：本轮真实运行跑在加固前的 host 进程内；同源/JSON 守卫由 `test/host-guard.test.js` 新测试覆盖，需下次重启后生效。
-- 未完成（`not-run`，需用户在 GUI 内目视）：AC-01、02、04、05、06、08（Tab 打开、工具栏按钮、Esc、空库/无结果、插入原子失败、焦点回落），以及 AC-18 多 Profile 共享。
+  - 加固后本机进程实测（2026-11-24，`http://127.0.0.1:13717/__prompt-palette/api`）：`GET /state` 200；带 `Origin: http://evil.example` 的 `GET /state` 403 `forbidden-origin`；`POST /command` 用 `Content-Type: text/plain` 415 `unsupported-media-type`；同源 JSON 的 `POST /command` 收到空命令返回 400（校验生效）。
+- GUI 目视验收（用户在本机 Web GUI 实测，2026-11-24，5 项全部通过）：空草稿 Tab 弹出且非空草稿不劫持（AC-01）、工具栏按钮回退（AC-02）、搜索过滤与方向键/Enter 插入且不自动发送、可继续编辑（AC-03/07）、插入后光标落在文本末尾（AC-08）、Esc 关闭且草稿不变（AC-04）、空库与无结果提示可见（AC-05）、管理页导出/模板/导入各步骤可用（AC-13/15 的界面侧）。
+- 未完成（`not-run`）：仅 AC-18 多 Profile 共享（需另建 Profile 并重启 Harness 实测）；AC-06 的目视复现不具备人工构造条件，以代码核对与 `insertText` 返回 false 分支单测结案。
 - 未内置任何作者原文；`specs/changes/0001` 只保留非原文摘要。
 
 ## 未做
