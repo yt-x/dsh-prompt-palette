@@ -4,7 +4,7 @@
 
 ## 怎么跑
 
-本插件是 `@local` 本地插件，无构建步骤，源码即产物。
+本插件是 `@local` 本地插件，无构建步骤，源码即产物。当前版本 `0.2.0`。
 
 1. 安装（复制到当前 Profile 并登记）：
    - 目录：`%APPDATA%\dsh-desktop\harness\profiles\<profile>\node_modules\@local\dsh-prompt-palette`
@@ -38,3 +38,4 @@
 | 项目进度 | 当前事实、下一步和阻塞 | `TODO.md` |
 | 项目规则 | 文档归属、规格入口和交付登记 | `AGENTS.md` |
 | 术语 | 项目词条与待确认表达 | `CONTEXT.md` |
+
