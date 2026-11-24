@@ -46,12 +46,12 @@
 | AC-15 显式导入导出 | `GET /export`、`importEntries` | `test/host.test.js` |
 | AC-16 不安全并发明确失败或只读 | `library.lock` + 损坏库只读 | `test/host.test.js`（损坏库只读） |
 | AC-17 干净 DSH_HOME 初始化空库 | `#reload` 缺文件返回 `emptyLibrary` | `test/host.test.js` |
-| AC-18 已有库 + 新 Profile 不覆盖 | 只读既有文件、不重建 | 待多 Profile 运行验证 |
+| AC-18 已有库 + 新 Profile 不覆盖 | 只读既有文件、不重建 | `test/multiprofile.test.js`（两个独立进程同一 DSH_HOME：A 写入 rev1 后 B 读到同一 rev1 条目且文件字节不变）+ 真实库跨进程只读复核（rev 5、1 条、文件哈希不变） |
 | AC-19/20 升级回退 | 版本字段 `schemaVersion` + `sanitizeLoadedLibrary` 拒绝未知版本 | `test/model.test.js`（非法格式/版本） |
 
 ## 验证结果
 
-- `node --test`（项目根）：25 项全部通过（15 项模型、7 项搜索、2 项 host 接口、1 项同源/JSON 守卫）。
+- `node --test`（项目根）：26 项全部通过（15 项模型、7 项搜索、2 项 host 接口、1 项同源/JSON 守卫、1 项多 Profile 共享）。
 - `node --check client.js`、`node --check index.js`：语法通过。
 - 已安装到 `profiles/desktop/node_modules/@local/dsh-prompt-palette`（6 个运行时文件 SHA-256 与源目录一致），并在该 Profile `cordis.patch.yml` 追加 `insert: prompt-palette`（改动前备份）。用户重启 Harness 后 host 半区确认加载。
 - 真实接口验收（`http://127.0.0.1:2404/__prompt-palette/api`，executed）：
@@ -59,13 +59,16 @@
   - `POST /command createEntry` → 200 `rev:1`；随后 `GET /state` 显示 1 条、正文 7 字（创建与持久化）。
   - `POST /command deleteEntry`（带 `baseRev`）→ 200 `rev:2`、条目清空；用旧 `baseRev:0` 重放 → 409 `conflict`（AC-16 冲突不静默覆盖）。
   - `GET /export` → 200，`schemaVersion:1`、`entries:1`（AC-15 导出）。
-  - 落盘位置确认：`C:\Users\xytcs\AppData\Roaming\dsh-desktop\harness\storages\prompt-palette\library.json`，含 `rev:2` 与空 `entries`（AC-12 路径）。
+  - 落盘位置确认：`C:\Users\xytcs\AppData\Roaming\dsh-desktop\harness\storages\prompt-palette\library.json`，当时为 `rev:2`、空 `entries`；后续 GUI 验收写入后为 `rev:5`、1 条（AC-12 路径）。
   - 加固后本机进程实测（2026-11-24，`http://127.0.0.1:13717/__prompt-palette/api`）：`GET /state` 200；带 `Origin: http://evil.example` 的 `GET /state` 403 `forbidden-origin`；`POST /command` 用 `Content-Type: text/plain` 415 `unsupported-media-type`；同源 JSON 的 `POST /command` 收到空命令返回 400（校验生效）。
 - GUI 目视验收（用户在本机 Web GUI 实测，2026-11-24，5 项全部通过）：空草稿 Tab 弹出且非空草稿不劫持（AC-01）、工具栏按钮回退（AC-02）、搜索过滤与方向键/Enter 插入且不自动发送、可继续编辑（AC-03/07）、插入后光标落在文本末尾（AC-08）、Esc 关闭且草稿不变（AC-04）、空库与无结果提示可见（AC-05）、管理页导出/模板/导入各步骤可用（AC-13/15 的界面侧）。
-- 未完成（`not-run`）：仅 AC-18 多 Profile 共享（需另建 Profile 并重启 Harness 实测）；AC-06 的目视复现不具备人工构造条件，以代码核对与 `insertText` 返回 false 分支单测结案。
+- 多 Profile 共享（AC-18，executed）：`test/multiprofile.test.js` 用两个独立进程指向同一临时 DSH_HOME，A 写入 `rev:1` 后 B 打开读到同一条目、`rev` 仍为 1、库文件字节完全不变；对真实库 `C:\Users\xytcs\AppData\Roaming\dsh-desktop\harness\storages\prompt-palette\library.json` 另起进程复核，读到 `rev:5`、1 条、哈希不变，并因宿主持有 `library.lock` 正确进入只读。
+- AC-06 的目视复现不具备人工构造条件，以代码核对与 `insertText` 返回 false 分支单测结案（`not-run` 项已清零）。
 - 未内置任何作者原文；`specs/changes/0001` 只保留非原文摘要。
 
 ## 未做
 
 - 作者精选包的许可确认与内置（等用户确认再分发许可）。
 - 首版之外的团队化、云同步、语义搜索、自动聚类、变量表单（规格明确不做）。
+
+

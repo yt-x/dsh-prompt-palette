@@ -256,3 +256,6 @@ export function apply(ctx) {
     },
   }), 'prompt-palette: http routes');
 }
+
+// 供测试与多 Profile 校验直接复用存储实现。
+export { LibraryStore };
