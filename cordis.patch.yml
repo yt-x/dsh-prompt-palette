@@ -1,6 +1,6 @@
-# @local/dsh-prompt-palette bundle patch：向 host composition 插入插件行。
+# dsh-prompt-palette bundle patch：向 host composition 插入插件行。
 # host 半区：提供 Prompt 库存储与 /__prompt-palette/api 同源接口。
 # client 半区：Tab 面板、工具栏回退按钮与右栏管理页。
 - insert:
     - id: prompt-palette
-      name: '@local/dsh-prompt-palette'
+      name: 'dsh-prompt-palette'

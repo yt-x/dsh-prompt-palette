@@ -2,22 +2,29 @@
 
 面向 DSH Desktop 内 Web GUI 的个人 Prompt 快捷面板：空 Composer 按 Tab 唤起，全键盘搜索与插入，右栏管理页维护条目、变体与版本。
 
-## 怎么跑
+## 安装
 
-本插件是 `@local` 本地插件，无构建步骤，源码即产物。当前版本 `0.2.0`。
+一条命令装进某个 Profile（把 `desktop` 换成你的 Profile 名即可）：
 
-1. 安装（复制到当前 Profile 并登记）：
-   - 目录：`%APPDATA%\dsh-desktop\harness\profiles\<profile>\node_modules\@local\dsh-prompt-palette`
-   - 在同一个 Profile 的 `cordis.patch.yml` 追加：
-     ```yaml
-     - insert:
-         - id: prompt-palette
-           name: '@local/dsh-prompt-palette'
-     ```
-2. 重启 Harness 后生效。存活检查：`GET http://127.0.0.1:<port>/__prompt-palette/api/state` 返回 `{"ok":true,...}`。
-3. 自检：项目根目录 `node --test`（模型、搜索、host 接口）与 `python tools/verify_docs.py .`（文档门禁）。
-4. 升级：整目录替换后重启；库文件在 `$DSH_HOME/storages/prompt-palette/library.json`，不随插件目录变化。
-5. 回退：删除 Profile `node_modules/@local/dsh-prompt-palette` 与 `cordis.patch.yml` 中对应 insert 行，重启；需要恢复数据时先导出，再在确认后的空库上导入。
+```powershell
+dsh plugin --profile desktop add dsh-prompt-palette
+```
+
+重启 Harness 后生效。`dsh plugin` 会把包登记进 Profile 的 `dsh.profile.bundles`，插件行由包内 `cordis.patch.yml` 插入，不需要手工编辑 Profile 配置。
+
+| 场景 | 做法 |
+|---|---|
+| 存活检查 | `GET http://127.0.0.1:<port>/__prompt-palette/api/state` 返回 `{"ok":true,...}` |
+| 升级 | `dsh plugin --profile desktop add dsh-prompt-palette@latest`，再重启 |
+| 回退 | `dsh plugin --profile desktop add dsh-prompt-palette@0.2.0`，再重启 |
+| 卸载 | `dsh plugin --profile desktop remove dsh-prompt-palette`，再重启 |
+| 本地开发 | `dsh plugin --profile desktop add <本仓库绝对路径>`，改源码后重启 |
+
+库文件固定在 `$DSH_HOME/storages/prompt-palette/library.json`，不随插件目录或版本变化，升降级都不丢数据。数据不跨设备同步：新设备装好插件后，在管理页「导入」之前导出的 JSON 即可。
+
+## 自检
+
+项目根目录 `node --test`（模型、搜索、host 接口、多 Profile）与 `python tools/verify_docs.py .`（文档门禁）。
 
 ## 组成
 
