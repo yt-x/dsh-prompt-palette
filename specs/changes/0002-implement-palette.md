@@ -83,6 +83,12 @@
 - 本机迁移（2026-11-28，executed）：删除 `$DSH_HOME\profiles\desktop\cordis.patch.yml` 末尾手工 insert 三行（566 → 563 行，备份 `%TEMP%\cordis.patch.yml.bak-migrate-*`），删除 `node_modules\@local\dsh-prompt-palette`，再经插件管理器同一实现 `runPlugin("desktop", ["add","dsh-prompt-palette"])` 安装。结果：`dsh.profile.bundles` 含 `dsh-prompt-palette`，`dependencies` 为 `dsh-prompt-palette=^0.2.1`，`node_modules/dsh-prompt-palette/package.json` 读回 `version=0.2.1`、`bundlePatch=./cordis.patch.yml`；host 半区 `import` 得 `exports: LibraryStore,apply,inject`、`inject:["webServer"]`。
 - 迁移未产生 `.generations/live` 投影条目（其余第三方插件各有一条）；需重启 Harness 确认客户端半区仍能加载，作为待验证项。
 
+## 0.2.2 启动崩溃修复
+
+- 现象：改名为 `dsh-prompt-palette` 后重启 Harness 直接崩溃，`%APPDATA%\dsh-desktop\logs\crash-2026-11-27T16-59-14-181Z-web-boot.log` 记录 `Uncaught Error: client-modules: duplicate factory registration for "@local/dsh-prompt-palette"` 与 `client-modules: dsh-prompt-palette import failed`。
+- 原因：`client.js` 的 `__ModuleLoader__.load({ id })` 仍是 `@local/dsh-prompt-palette`，与包名不一致；client-modules 按包名登记工厂，id 不符导致同一工厂被重复注册并抛错。
+- 修复：`client.js` 模块 id 与侧栏 tab id 改为 `dsh-prompt-palette`；新增 `test/client-id.test.js` 断言模块 id 必须等于 `package.json` 的 `name`，并禁止 `id: '@local/` 前缀。`node --test` 28 项通过。
+
 ## 未做
 
 - 作者精选包的许可确认与内置（等用户确认再分发许可）。

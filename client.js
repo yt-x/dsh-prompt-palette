@@ -10,7 +10,7 @@
  * 面板要用到的 sessionId 从官方的 [data-conversation-session] 标记读取。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-prompt-palette',
+  id: 'dsh-prompt-palette',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -24,7 +24,7 @@ window.__ModuleLoader__.load({
     }
 
     const NS = 'prompt-palette';
-    const TAB_ID = '@local/dsh-prompt-palette';
+    const TAB_ID = 'dsh-prompt-palette';
     const TAB_KIND = 'prompt-palette';
     const API_BASE = '/__prompt-palette/api';
     const runtime = { t: (key) => key, ctx: undefined };
