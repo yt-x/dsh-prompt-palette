@@ -74,6 +74,15 @@
   - 再升级到 `0.2.0`：版本与库状态同上，证明往返可重复。
 - 结论：库文件与插件目录解耦，升级/回退不迁移、不重写数据；`schemaVersion` 由 `sanitizeLoadedLibrary` 校验，未知版本进入只读保护而不是静默改写（AC-19、AC-20）。
 
+## 发布与分发
+
+- 包名 `dsh-prompt-palette`（去掉 `@local/` 前缀与 `private`，`license: MIT`），版本 `0.2.1`。
+- npm：`0.2.0`、`0.2.1` 均已发布，`dist-tags.latest=0.2.1`。发布需账号 2FA，非交互 `npm publish` 报 `EOTP`，由用户在本机手动执行完成。
+- GitHub：https://github.com/yt-x/dsh-prompt-palette （公开），`main` 与 tag `v0.2.0`、`v0.2.1` 已推送。`0.2.1` 仅为修正 `repository`/`homepage`（GitHub 账号 `yt-x`，与 npm 账号 `sgldbhxs` 不同；`0.2.0` 元数据写错且已发布不可改）。
+- 安装入口：`desktop` Profile 由 Electron 应用独占，CLI `dsh plugin --profile desktop ...` 直接报 `error: profile "desktop" is managed exclusively by the Electron application`（`bin.js` 的 `rejectElectronProfile` 按 profile 名硬拒绝）。因此 DSH Desktop 走应用内「设置 → 插件」按包名安装；其他 Profile / 纯 CLI 环境用 `dsh plugin --profile <name> add dsh-prompt-palette`。README 已按此改写。
+- 本机迁移（2026-11-28，executed）：删除 `$DSH_HOME\profiles\desktop\cordis.patch.yml` 末尾手工 insert 三行（566 → 563 行，备份 `%TEMP%\cordis.patch.yml.bak-migrate-*`），删除 `node_modules\@local\dsh-prompt-palette`，再经插件管理器同一实现 `runPlugin("desktop", ["add","dsh-prompt-palette"])` 安装。结果：`dsh.profile.bundles` 含 `dsh-prompt-palette`，`dependencies` 为 `dsh-prompt-palette=^0.2.1`，`node_modules/dsh-prompt-palette/package.json` 读回 `version=0.2.1`、`bundlePatch=./cordis.patch.yml`；host 半区 `import` 得 `exports: LibraryStore,apply,inject`、`inject:["webServer"]`。
+- 迁移未产生 `.generations/live` 投影条目（其余第三方插件各有一条）；需重启 Harness 确认客户端半区仍能加载，作为待验证项。
+
 ## 未做
 
 - 作者精选包的许可确认与内置（等用户确认再分发许可）。

@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-版本 `0.2.0`，已装入 `profiles/desktop/node_modules/@local/dsh-prompt-palette` 并在该 Profile `cordis.patch.yml` 登记，host 与 client 半区均加载。`node --test` 26 项通过，`python tools/verify_docs.py .` 全部通过，提交前钩子已生效。GUI 五项验收通过；AC-18 双进程与真实库只读复核通过；AC-19/20 由真实 Profile 的升级、回退、再升级三次替换验证，库 `rev:5`、1 条、哈希不变。私人导入包位于仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`（10 条，`importEntries` 校验 `added:10`），已通过运行中接口导入本机库，现库 `rev:6`、11 条；作者原文不入库、不入插件制品。
+版本 `0.2.1`，已发布 npm 与 GitHub（https://github.com/yt-x/dsh-prompt-palette ，tag `v0.2.0`/`v0.2.1`）。本机 `desktop` Profile 已从 `@local` 手工安装迁到 npm 安装：登记进 `dsh.profile.bundles` 与 `dependencies`（`^0.2.1`），`@local` 目录与手工 insert 已移除；CLI 拒绝 `desktop`，迁移经 `runPlugin` 完成。host 半区可 `import`。`node --test` 26 项通过，文档门禁通过，提交前钩子生效。GUI 五项验收、AC-18 双进程、AC-19/20 升级回退实测均通过。私人包在仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`，已导入本机库（`rev:6`、11 条），原文不入库、不入制品。迁移后尚未重启 Harness，npm 安装形态待回归。
 
 ## 下一步
 

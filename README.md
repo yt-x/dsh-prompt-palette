@@ -4,21 +4,20 @@
 
 ## 安装
 
-一条命令装进某个 Profile（把 `desktop` 换成你的 Profile 名即可）：
+DSH Desktop 的 `desktop` Profile 由应用独占管理，命令行 `dsh plugin --profile desktop` 会被拒绝（`profile "desktop" is managed exclusively by the Electron application`），因此：
 
-```powershell
-dsh plugin --profile desktop add dsh-prompt-palette
-```
+- **DSH Desktop 用户**：在应用内「设置 → 插件」里按包名 `dsh-prompt-palette` 安装，装完重启 Harness。
+- **其他 Profile / 纯 CLI 环境**：`dsh plugin --profile <profile 名> add dsh-prompt-palette`。
 
-重启 Harness 后生效。`dsh plugin` 会把包登记进 Profile 的 `dsh.profile.bundles`，插件行由包内 `cordis.patch.yml` 插入，不需要手工编辑 Profile 配置。
+两种方式都会把包登记进 Profile 的 `dsh.profile.bundles`，插件行由包内 `cordis.patch.yml` 插入，不需要手工编辑 Profile 配置。
 
 | 场景 | 做法 |
 |---|---|
 | 存活检查 | `GET http://127.0.0.1:<port>/__prompt-palette/api/state` 返回 `{"ok":true,...}` |
-| 升级 | `dsh plugin --profile desktop add dsh-prompt-palette@latest`，再重启 |
-| 回退 | `dsh plugin --profile desktop add dsh-prompt-palette@0.2.0`，再重启 |
-| 卸载 | `dsh plugin --profile desktop remove dsh-prompt-palette`，再重启 |
-| 本地开发 | `dsh plugin --profile desktop add <本仓库绝对路径>`，改源码后重启 |
+| 升级 | 应用内插件页升级到 `dsh-prompt-palette@latest`（CLI 环境用 `dsh plugin --profile <name> add dsh-prompt-palette@latest`），再重启 |
+| 回退 | 同上，指定 `dsh-prompt-palette@0.2.0`，再重启 |
+| 卸载 | 应用内插件页移除，或 `dsh plugin --profile <name> remove dsh-prompt-palette`，再重启 |
+| 本地开发 | `dsh plugin --profile <name> add <本仓库绝对路径>`，改源码后重启 |
 
 库文件固定在 `$DSH_HOME/storages/prompt-palette/library.json`，不随插件目录或版本变化，升降级都不丢数据。数据不跨设备同步：新设备装好插件后，在管理页「导入」之前导出的 JSON 即可。
 
