@@ -1,6 +1,6 @@
 {
   "name": "dsh-prompt-palette",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Tab-first prompt palette for DSH Desktop：空 Composer 按 Tab 打开个人 Prompt 库",
   "license": "MIT",
@@ -13,9 +13,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sgldbhxs/dsh-prompt-palette.git"
+    "url": "git+https://github.com/yt-x/dsh-prompt-palette.git"
   },
-  "homepage": "https://github.com/sgldbhxs/dsh-prompt-palette#readme",
+  "homepage": "https://github.com/yt-x/dsh-prompt-palette#readme",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -45,3 +45,4 @@
     }
   }
 }
+
