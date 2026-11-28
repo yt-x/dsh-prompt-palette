@@ -15,7 +15,7 @@ DSH Desktop 的 `desktop` Profile 由应用独占管理，命令行 `dsh plugin 
 |---|---|
 | 存活检查 | `GET http://127.0.0.1:<port>/__prompt-palette/api/state` 返回 `{"ok":true,...}` |
 | 升级 | 应用内插件页升级到 `dsh-prompt-palette@latest`（CLI 环境用 `dsh plugin --profile <name> add dsh-prompt-palette@latest`），再重启 |
-| 回退 | 同上，指定 `dsh-prompt-palette@0.2.0`，再重启 |
+| 回退 | 同上，指定 `dsh-prompt-palette@0.2.2`，再重启 |
 | 卸载 | 应用内插件页移除，或 `dsh plugin --profile <name> remove dsh-prompt-palette`，再重启 |
 | 本地开发 | `dsh plugin --profile <name> add <本仓库绝对路径>`，改源码后重启 |
 

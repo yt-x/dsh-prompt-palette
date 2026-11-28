@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-版本 `0.2.2`，已发布 npm（`dsh-prompt-palette@0.2.2`）与 GitHub（https://github.com/yt-x/dsh-prompt-palette ，tag `v0.2.0`/`v0.2.1`/`v0.2.2`）。本机 `desktop` Profile 经应用内插件管理器安装，登记在 `dsh.profile.bundles` 与 `dependencies`；手工 insert 与 `@local` 目录已移除。实测 `/state` 200（`rev:14`、11 条、`readonly:false`）、`/export` 200、跨站 403、`library.lock` 由宿主持有。`node --test` 28 项通过，文档门禁与提交前钩子生效。GUI 五项验收、AC-18 双进程、AC-19/20 升级回退均通过。私人包在仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`（原文不入库、不入制品），库内另有 1 条自建。
+版本 `0.2.3`（npm `dsh-prompt-palette@0.2.3`，GitHub https://github.com/yt-x/dsh-prompt-palette ，tag 至 `v0.2.3`）。`0.2.3` 将样式改用宿主 `--dsw-alias-*` 主题变量，修复黑夜模式管理页不可读（用户目视确认）。本机 `desktop` Profile 经应用内插件管理器安装，登记于 `dsh.profile.bundles` 与 `dependencies`；手工 insert 与 `@local` 目录已移除。实测 `/state` 200（`rev:14`、11 条）、`/export` 200、跨站 403、`library.lock` 由宿主持有。`node --test` 28 项通过，门禁与提交前钩子生效。GUI 五项验收、AC-18 双进程、AC-19/20 升级回退通过。私人包在仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`，库内另有 1 条自建。
 
 ## 下一步
 

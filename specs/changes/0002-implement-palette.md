@@ -76,9 +76,9 @@
 
 ## 发布与分发
 
-- 包名 `dsh-prompt-palette`（去掉 `@local/` 前缀与 `private`，`license: MIT`），当前版本 `0.2.2`。
-- npm：`0.2.0`、`0.2.1`、`0.2.2` 均已发布，`dist-tags.latest=0.2.2`。发布需账号 2FA，非交互 `npm publish` 报 `EOTP`，由用户在本机手动执行完成。
-- GitHub：https://github.com/yt-x/dsh-prompt-palette （公开），`main` 与 tag `v0.2.0`、`v0.2.1`、`v0.2.2` 已推送。`0.2.1` 仅为修正 `repository`/`homepage`（GitHub 账号 `yt-x`，与 npm 账号 `sgldbhxs` 不同；`0.2.0` 元数据写错且已发布不可改）。
+- 包名 `dsh-prompt-palette`（去掉 `@local/` 前缀与 `private`，`license: MIT`），当前版本 `0.2.3`。
+- npm：`0.2.0`、`0.2.1`、`0.2.2` 均已发布（`0.2.3` 为深色主题适配），发布需账号 2FA，非交互 `npm publish` 报 `EOTP`，由用户在本机手动执行完成。
+- GitHub：https://github.com/yt-x/dsh-prompt-palette （公开），`main` 与 tag `v0.2.0`、`v0.2.1`、`v0.2.2`、`v0.2.3` 已推送。`0.2.1` 仅为修正 `repository`/`homepage`（GitHub 账号 `yt-x`，与 npm 账号 `sgldbhxs` 不同；`0.2.0` 元数据写错且已发布不可改）。
 - 安装入口：`desktop` Profile 由 Electron 应用独占，CLI `dsh plugin --profile desktop ...` 直接报 `error: profile "desktop" is managed exclusively by the Electron application`（`bin.js` 的 `rejectElectronProfile` 按 profile 名硬拒绝）。DSH Desktop 走应用内「设置 → 插件」按包名安装；其他 Profile / 纯 CLI 环境用 `dsh plugin --profile <name> add dsh-prompt-palette`。README 已按此改写。
 - 迁移实测（2026-11-28，executed）：删除 `$DSH_HOME\profiles\desktop\cordis.patch.yml` 末尾手工 insert 三行（566 → 563 行，备份 `%TEMP%\cordis.patch.yml.bak-migrate-*`），删除 `node_modules\@local\dsh-prompt-palette`，改用 `dsh-prompt-palette@0.2.2` 的 npm 实体安装。
 - 安装机制结论（三轮实测）：desktop 应用启动时会用自身的已启用插件清单重写 `dsh.profile.bundles`，经 `runPlugin` 写入的 bundle 条目在下次启动即被删除；只用 `cordis.patch.yml` 的 `- insert:` 指向该包同样不加载（配置能解析、按包名能解析出 `index.js`，但 host `apply` 未执行、无 `library.lock`、接口 404）。唯一生效路径是应用内插件管理器安装/启用。安装后实测：`dsh.profile.bundles` 含 `dsh-prompt-palette`、`dependencies` 为 `0.2.2`、`GET /__prompt-palette/api/state` 200（`rev:14`、11 条、`readonly:false`）、`GET /export` 200、跨站 `Origin` 403、`library.lock` 存在。
@@ -89,6 +89,13 @@
 - 现象：改名为 `dsh-prompt-palette` 后重启 Harness 直接崩溃，`%APPDATA%\dsh-desktop\logs\crash-2026-11-27T16-59-14-181Z-web-boot.log` 记录 `Uncaught Error: client-modules: duplicate factory registration for "@local/dsh-prompt-palette"` 与 `client-modules: dsh-prompt-palette import failed`。
 - 原因：`client.js` 的 `__ModuleLoader__.load({ id })` 仍是 `@local/dsh-prompt-palette`，与包名不一致；client-modules 按包名登记工厂，id 不符导致同一工厂被重复注册并抛错。
 - 修复：`client.js` 模块 id 与侧栏 tab id 改为 `dsh-prompt-palette`；新增 `test/client-id.test.js` 断言模块 id 必须等于 `package.json` 的 `name`，并禁止 `id: '@local/` 前缀。`node --test` 28 项通过。
+
+## 0.2.3 深色主题适配
+
+- 现象：黑夜模式下「Prompt 管理」页几乎全黑，条目、正文和按钮均不可读（用户 2026-11-28 截图）。
+- 原因：`client.js` 的样式表把颜色写死为浅色值，且引用了宿主并不存在的 `--dsh-surface` / `--dsh-text` 变量，`var(--dsh-text, #1b1b1f)` 恒回退到近黑文字；宿主实际主题变量是 `--dsw-alias-*`（定义在 `@deepseek-ai/dsh-client-ui-theme` 的 `body` 上，暗色由 `body[data-ds-dark-theme]` 覆盖）。
+- 修复：整张样式表改用 `var(--dsw-alias-<token>, <浅色回退>)`，覆盖面板底/字、输入框、选中行、徽标、按钮、分隔线、历史版本行与焦点环；`.pp-manager` 文字色改为 `--dsw-alias-label-primary`；新增 `:focus-visible` 焦点环与 `--primary` 按钮 hover 态。
+- 验证：`node --check client.js` 通过、`node --test` 28 项通过；用户在黑夜模式下目视确认「目前来看是 ok 了」（2026-11-28）。
 
 ## 未做
 
