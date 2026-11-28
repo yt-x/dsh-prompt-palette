@@ -12,7 +12,7 @@
 
 ## 当前状态
 
-版本 `0.2.1`，已发布 npm 与 GitHub（https://github.com/yt-x/dsh-prompt-palette ，tag `v0.2.0`/`v0.2.1`）。本机 `desktop` Profile 已从 `@local` 手工安装迁到 npm 安装：登记进 `dsh.profile.bundles` 与 `dependencies`（`^0.2.1`），`@local` 目录与手工 insert 已移除；CLI 拒绝 `desktop`，迁移经 `runPlugin` 完成。host 半区可 `import`。`node --test` 26 项通过，文档门禁通过，提交前钩子生效。GUI 五项验收、AC-18 双进程、AC-19/20 升级回退实测均通过。私人包在仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`，已导入本机库（`rev:6`、11 条），原文不入库、不入制品。迁移后尚未重启 Harness，npm 安装形态待回归。
+版本 `0.2.2`，已发布 npm（`dsh-prompt-palette@0.2.2`）与 GitHub（https://github.com/yt-x/dsh-prompt-palette ，tag `v0.2.0`/`v0.2.1`/`v0.2.2`）。本机 `desktop` Profile 经应用内插件管理器安装，登记在 `dsh.profile.bundles` 与 `dependencies`；手工 insert 与 `@local` 目录已移除。实测 `/state` 200（`rev:14`、11 条、`readonly:false`）、`/export` 200、跨站 403、`library.lock` 由宿主持有。`node --test` 28 项通过，文档门禁与提交前钩子生效。GUI 五项验收、AC-18 双进程、AC-19/20 升级回退均通过。私人包在仓库外 `D:\Idea\dsh-prompt-palette-private\kazike-10-prompts.json`（原文不入库、不入制品），库内另有 1 条自建。
 
 ## 下一步
 
