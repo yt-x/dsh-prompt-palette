@@ -38,7 +38,7 @@ window.__ModuleLoader__.load({
       'palette.search': '搜索标题、正文、场景、变体名',
       'palette.empty': '还没有 Prompt。到右侧 Prompt 管理页新建一条。',
       'palette.noResult': '没有匹配的 Prompt',
-      'palette.hint': '↑↓ 选择 · → 展开变体 · Enter 插入 · Esc 关闭',
+      'palette.hint': '↑↓ 选择 · 右键或 → 展开变体 · Enter 插入 · Esc 关闭',
       'palette.effective': '对我有效',
       'palette.formerEffective': '修改前曾有效',
       'palette.author': '作者精选',
@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       'manager.exported': '已导出 {n} 条到下载目录',
       'manager.exportFailed': '导出失败：{message}',
       'manager.noEntries': '还没有条目：点“新建 Prompt”，或先下载导入模板再导入。',
+      'manager.dirtyVariant': '当前正文有未保存修改，先保存为新版本或恢复，再切换变体。',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -190,6 +191,18 @@ window.__ModuleLoader__.load({
 
     function defaultVariantOf(entry) {
       return entry.variants?.find((item) => item.id === entry.defaultVariantId) ?? entry.variants?.[0] ?? null;
+    }
+
+    /**
+     * 管理页切换变体的判定。
+     * 'keep'   点击当前已选变体：保留草稿，不用库内正文覆盖未保存修改。
+     * 'block'  正文已被改过又要切到别的变体：拒绝切换，避免静默丢编辑。
+     * 'reload' 草稿与库内一致：切过去并载入该变体当前版本正文。
+     */
+    function decideVariantSwitch({ draftVariantId, draftBody, variantId, storedBody }) {
+      if (variantId === draftVariantId) return 'keep';
+      if (String(draftBody ?? '') !== String(storedBody ?? '')) return 'block';
+      return 'reload';
     }
 
     function closePalette() {
@@ -508,6 +521,11 @@ window.__ModuleLoader__.load({
                 className: `pp-row${selected ? ' pp-row--active' : ''}`,
                 onMouseDown: (event) => { event.preventDefault(); paletteStore.set({ index }); pick(row); },
                 onMouseEnter: () => paletteStore.set({ index }),
+                onContextMenu: (event) => {
+                  event.preventDefault();
+                  event.stopPropagation?.();
+                  paletteStore.set({ openEntryId: state.openEntryId === entry.id ? null : entry.id, message: null });
+                },
               },
                 h('div', { className: 'pp-row__main' },
                   h('div', { className: 'pp-row__title' }, entry.title),
@@ -549,7 +567,11 @@ window.__ModuleLoader__.load({
         className: 'pp-toolbar-button',
         title: runtime.t('button.tooltip'),
         onMouseDown: (event) => event.preventDefault(),
-        onClick: () => openPalette(sessionId),
+        onClick: () => {
+          const current = paletteStore.get();
+          if (current.open && current.sessionId === sessionId) closePalette();
+          else openPalette(sessionId);
+        },
       }, runtime.t('button.label'));
     }
 
@@ -615,6 +637,18 @@ window.__ModuleLoader__.load({
 
       const saveMeta = () => guard(() => runCommand({ type: 'updateEntry', entryId: selected.id, patch: { title: draft.title, scene: draft.scene } }));
       const saveVersion = () => guard(() => runCommand({ type: 'editBody', entryId: selected.id, variantId: draft.variantId, text: draft.body }));
+      const switchVariant = (variant) => {
+        const current = (selected.variants ?? []).find((item) => item.id === draft.variantId);
+        const decision = decideVariantSwitch({
+          draftVariantId: draft.variantId,
+          draftBody: draft.body,
+          variantId: variant.id,
+          storedBody: currentTextOf(current),
+        });
+        if (decision === 'reload') setDraft({ ...draft, variantId: variant.id, body: currentTextOf(variant) });
+        if (decision === 'block') setNotice(runtime.t('manager.dirtyVariant'));
+        return decision;
+      };
       const addVariant = () => guard(async () => {
         const out = await runCommand({ type: 'addVariant', entryId: selected.id, name: variantName, text: draft.body });
         setVariantName('');
@@ -715,7 +749,7 @@ window.__ModuleLoader__.load({
           (selected.variants ?? []).map((variant) => {
             const version = variant.versions.find((item) => item.id === variant.currentVersionId);
             return h('div', { key: variant.id, className: `pp-variant${variant.id === draft.variantId ? ' pp-variant--active' : ''}` },
-              h('button', { type: 'button', className: 'pp-link', onClick: () => setDraft({ ...draft, variantId: variant.id, body: currentTextOf(variant) }) }, variant.name || runtime.t('palette.default')),
+              h('button', { type: 'button', className: 'pp-link', onClick: () => switchVariant(variant) }, variant.name || runtime.t('palette.default')),
               variant.id === selected.defaultVariantId ? h(Badge, null, runtime.t('palette.default')) : h('button', { type: 'button', className: 'pp-link pp-link--muted', disabled: data.readonly, onClick: () => guard(() => runCommand({ type: 'setDefaultVariant', entryId: selected.id, variantId: variant.id })) }, runtime.t('manager.setDefault')),
               h('button', {
                 type: 'button',
@@ -852,6 +886,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots', 'locale', 'sessions', 'sidebarRightTabs', 'shortcuts'],
+      __internals: { decideVariantSwitch, currentTextOf, defaultVariantOf },
       apply(ctx) {
         runtime.ctx = ctx;
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'prompt-palette: dictionaries');

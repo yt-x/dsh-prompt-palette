@@ -1,6 +1,6 @@
 {
   "name": "dsh-prompt-palette",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "description": "Tab-first prompt palette for DSH Desktop：空 Composer 按 Tab 打开个人 Prompt 库",
   "license": "MIT",
