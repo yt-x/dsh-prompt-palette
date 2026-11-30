@@ -630,11 +630,25 @@ window.__ModuleLoader__.load({
       const [newEntry, setNewEntry] = useState({ title: '', scene: '', body: '' });
       const [creating, setCreating] = useState(false);
       const [variantName, setVariantName] = useState('');
-      const [notice, setNotice] = useState(null);
+      const [notice, setNoticeState] = useState(null);
       const [conflictMode, setConflictMode] = useState('skip');
       const fileRef = useRef(null);
+      const noticeRef = useRef(false);
+      const setNotice = (value) => {
+        noticeRef.current = value !== null && value !== undefined;
+        setNoticeState(value);
+      };
 
       useEffect(() => { loadState().catch(() => {}); }, []);
+
+      /* 提示是一次性反馈：用户一旦继续编辑就清掉，避免旧提示长期驻留。 */
+      const clearNotice = () => {
+        if (noticeRef.current) setNotice(null);
+      };
+      const editDraft = (patch) => {
+        clearNotice();
+        setDraft({ ...draft, ...patch });
+      };
 
       const entries = data.entries;
       const live = entries.filter((entry) => !entry.archivedAt);
@@ -787,11 +801,11 @@ window.__ModuleLoader__.load({
 
       const detail = selected ? h('div', { className: 'pp-manager__detail' },
         h('label', { className: 'pp-field' }, runtime.t('manager.title'),
-          h('input', { className: 'pp-input', value: draft.title, onChange: (e) => setDraft({ ...draft, title: e.target.value }) })),
+          h('input', { className: 'pp-input', value: draft.title, onChange: (e) => editDraft({ title: e.target.value }) })),
         h('label', { className: 'pp-field' }, runtime.t('manager.scene'),
-          h('input', { className: 'pp-input', value: draft.scene, onChange: (e) => setDraft({ ...draft, scene: e.target.value }) })),
+          h('input', { className: 'pp-input', value: draft.scene, onChange: (e) => editDraft({ scene: e.target.value }) })),
         h('label', { className: 'pp-field' }, runtime.t('manager.body'),
-          h('textarea', { className: 'pp-input pp-input--body', value: draft.body, onChange: (e) => setDraft({ ...draft, body: e.target.value }) })),
+          h('textarea', { className: 'pp-input pp-input--body', value: draft.body, onChange: (e) => editDraft({ body: e.target.value }) })),
         h('div', { className: 'pp-actions' },
           notice ? h('div', { className: 'pp-message pp-message--inline' }, notice) : null,
           h('button', { type: 'button', className: 'pp-btn', onClick: saveMeta, disabled: data.readonly }, runtime.t('manager.saveMeta')),
@@ -853,7 +867,6 @@ window.__ModuleLoader__.load({
           h('input', { ref: fileRef, type: 'file', accept: 'application/json', style: { display: 'none' }, onChange: (e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; } }),
           data.readonly ? h('span', { className: 'pp-badge pp-badge--warn' }, runtime.t('palette.readonly').replace('{reason}', data.reason ?? '')) : null,
         ),
-        notice ? h('div', { className: 'pp-message pp-message--top' }, notice) : null,
         creating ? h('div', { className: 'pp-create' },
           h('input', { className: 'pp-input', placeholder: runtime.t('manager.title'), value: newEntry.title, onChange: (e) => setNewEntry({ ...newEntry, title: e.target.value }) }),
           h('input', { className: 'pp-input', placeholder: runtime.t('manager.scene'), value: newEntry.scene, onChange: (e) => setNewEntry({ ...newEntry, scene: e.target.value }) }),
@@ -898,7 +911,6 @@ window.__ModuleLoader__.load({
 .pp-badge--warn{background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.18));color:var(--dsw-alias-state-warn-label,#8a5a00)}
 .pp-panel__foot{padding:6px 10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));font-size:11px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.55))}
 .pp-message{margin:0 8px 6px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.14));color:var(--dsw-alias-state-warn-label,inherit);font-size:12px}
-.pp-message--top{margin:8px 8px 0}
 .pp-message--inline{margin:0;flex-basis:100%}
 .pp-hint{padding:12px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5));font-size:12px}
 .pp-toolbar-button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:transparent;color:inherit;font-size:12px;cursor:pointer}

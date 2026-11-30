@@ -221,6 +221,13 @@ function bodyTextarea(tree) {
   return collect(tree, (node) => node.type === 'textarea')[0];
 }
 
+function notices(tree) {
+  return collect(tree, (node) => {
+    const cls = node.props?.className;
+    return typeof cls === 'string' && cls.split(' ').includes('pp-message');
+  });
+}
+
 beforeEach(() => {
   posted.length = 0;
   server = { ok: true, rev: 1, entries: [entryFixture()], readonly: false };
@@ -249,6 +256,20 @@ test('点变体名切换正文，并能保存到该变体', async () => {
   assert.equal(saved.length, 1, '应发出一次 editBody');
   assert.equal(saved[0].command.variantId, 'v2', '保存必须写进所选变体，而不是默认变体');
   assert.equal(saved[0].command.text, '新写的正文', '保存内容应是编辑后的正文');
+});
+
+test('提示只出现一处，用户继续编辑后立即消失', async () => {
+  const page = mountManager();
+  await page.refresh();
+  page.click(clickableWithText('第一性原理定位本质原因'));
+
+  page.setBody('改一版');
+  page.click(clickableWithText('manager.save'));
+  await page.refresh();
+  assert.equal(notices(page.tree).length, 1, '提示只应渲染一处，不能同时出现在顶部和操作区');
+
+  page.setBody('再改一版');
+  assert.equal(notices(page.tree).length, 0, '用户继续编辑后提示应消失');
 });
 
 test('库内 rev 变化后仍停留在所选变体', async () => {
