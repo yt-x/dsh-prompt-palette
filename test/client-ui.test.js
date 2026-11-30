@@ -211,8 +211,16 @@ test('条目右键展开变体，点击变体插入该变体正文', async () =>
   assert.ok(entryRow, '应有条目行');
   assert.equal(typeof entryRow.props.onContextMenu, 'function', '条目行应支持鼠标右键');
 
+  // 真实浏览器右键会先派发 button=2 的 mousedown：这一步绝不能触发插入。
+  const rightSpy = actions();
+  const rightPanel = renderOverlay(rightSpy.inputActions);
+  const rightRow = nodeWithClass(rightPanel, 'pp-row');
+  rightRow.props.onMouseDown({ preventDefault() {}, button: 2 });
+  assert.equal(rightSpy.calls.inserted.length, 0, '右键 mousedown 不应插入正文');
+  assert.notEqual(renderOverlay(rightSpy.inputActions), null, '右键 mousedown 后面板仍应打开');
+
   let prevented = false;
-  entryRow.props.onContextMenu({ preventDefault: () => { prevented = true; }, stopPropagation() {}, button: 2 });
+  rightRow.props.onContextMenu({ preventDefault: () => { prevented = true; }, stopPropagation() {}, button: 2 });
   assert.equal(prevented, true, '右键应阻止宿主上下文菜单');
 
   const expanded = renderOverlay(actions().inputActions);
@@ -220,7 +228,7 @@ test('条目右键展开变体，点击变体插入该变体正文', async () =>
 
   const spy = actions();
   const variantRow = [...collect(renderOverlay(spy.inputActions), 'pp-row--variant')][1];
-  variantRow.props.onMouseDown({ preventDefault() {} });
+  variantRow.props.onMouseDown({ preventDefault() {}, button: 0 });
   assert.equal(spy.calls.inserted.length, 1, '点击变体应触发一次插入');
   assert.equal(spy.calls.inserted[0].text, '变体正文', '插入内容应来自所选变体而不是原版');
 });

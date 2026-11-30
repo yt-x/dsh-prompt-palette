@@ -519,7 +519,12 @@ window.__ModuleLoader__.load({
                 key: `e:${entry.id}`,
                 role: 'option',
                 className: `pp-row${selected ? ' pp-row--active' : ''}`,
-                onMouseDown: (event) => { event.preventDefault(); paletteStore.set({ index }); pick(row); },
+                onMouseDown: (event) => {
+                  if (event.button !== 0) return;
+                  event.preventDefault();
+                  paletteStore.set({ index });
+                  pick(row);
+                },
                 onMouseEnter: () => paletteStore.set({ index }),
                 onContextMenu: (event) => {
                   event.preventDefault();
@@ -546,7 +551,12 @@ window.__ModuleLoader__.load({
               key: `v:${row.variantId}`,
               role: 'option',
               className: `pp-row pp-row--variant${selected ? ' pp-row--active' : ''}`,
-              onMouseDown: (event) => { event.preventDefault(); paletteStore.set({ index }); pick(row); },
+              onMouseDown: (event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                paletteStore.set({ index });
+                pick(row);
+              },
               onMouseEnter: () => paletteStore.set({ index }),
             },
               h('span', { className: 'pp-row__title' }, variant?.name || runtime.t('palette.default')),
