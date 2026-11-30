@@ -86,6 +86,7 @@ window.__ModuleLoader__.load({
       'manager.noEntries': '还没有条目：点“新建 Prompt”，或先下载导入模板再导入。',
       'manager.dirtyVariant': '当前正文有未保存修改，先保存为新版本或恢复，再切换变体。',
       'manager.savedTo': '已保存到变体：{name}',
+      'manager.switched': '当前编辑的是变体：{name}',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -198,12 +199,14 @@ window.__ModuleLoader__.load({
      * 管理页切换变体的判定。
      * 'keep'   点击当前已选变体：保留草稿，不用库内正文覆盖未保存修改。
      * 'block'  正文已被改过又要切到别的变体：拒绝切换，避免静默丢编辑。
-     * 'reload' 草稿与库内一致：切过去并载入该变体当前版本正文。
+     * 'select' 两个变体正文相同：仍要真正切过去，让选中标记与后续保存指向目标变体。
+     * 'reload' 草稿与库内一致且正文不同：切过去并载入该变体当前版本正文。
      */
-    function decideVariantSwitch({ draftVariantId, draftBody, variantId, storedBody }) {
+    function decideVariantSwitch({ draftVariantId, draftBody, variantId, storedBody, targetBody }) {
       if (variantId === draftVariantId) return 'keep';
       if (String(draftBody ?? '') !== String(storedBody ?? '')) return 'block';
-      return 'reload';
+      const target = targetBody === undefined ? storedBody : targetBody;
+      return String(target ?? '') === String(draftBody ?? '') ? 'select' : 'reload';
     }
 
     /**
@@ -683,10 +686,18 @@ window.__ModuleLoader__.load({
           draftBody: draft.body,
           variantId: variant.id,
           storedBody: currentTextOf(current),
+          targetBody: currentTextOf(variant),
         });
         if (decision === 'reload') {
-          setDraft({ ...draft, variantId: variant.id, body: currentTextOf(variant) });
-          storedRef.current = { entryId: selected.id, variantId: variant.id, body: currentTextOf(variant) };
+          const body = currentTextOf(variant);
+          setDraft({ ...draft, variantId: variant.id, body });
+          storedRef.current = { entryId: selected.id, variantId: variant.id, body };
+        }
+        if (decision === 'select') {
+          // 正文相同，但选中目标必须真的切过去，否则接下来的保存仍写回原变体。
+          setDraft((prev) => ({ ...prev, variantId: variant.id }));
+          storedRef.current = { ...storedRef.current, entryId: selected.id, variantId: variant.id };
+          setNotice(runtime.t('manager.switched').replace('{name}', variant.name || runtime.t('palette.default')));
         }
         if (decision === 'block') setNotice(runtime.t('manager.dirtyVariant'));
         return decision;
@@ -782,6 +793,7 @@ window.__ModuleLoader__.load({
         h('label', { className: 'pp-field' }, runtime.t('manager.body'),
           h('textarea', { className: 'pp-input pp-input--body', value: draft.body, onChange: (e) => setDraft({ ...draft, body: e.target.value }) })),
         h('div', { className: 'pp-actions' },
+          notice ? h('div', { className: 'pp-message pp-message--inline' }, notice) : null,
           h('button', { type: 'button', className: 'pp-btn', onClick: saveMeta, disabled: data.readonly }, runtime.t('manager.saveMeta')),
           h('button', { type: 'button', className: `pp-btn${selected.favorite ? ' pp-btn--primary' : ''}`, onClick: () => guard(() => runCommand({ type: 'updateEntry', entryId: selected.id, patch: { favorite: !selected.favorite } })), disabled: data.readonly }, selected.favorite ? '★ 已收藏' : '☆ 收藏'),
           h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: saveVersion, disabled: data.readonly }, runtime.t('manager.save')),
@@ -841,7 +853,7 @@ window.__ModuleLoader__.load({
           h('input', { ref: fileRef, type: 'file', accept: 'application/json', style: { display: 'none' }, onChange: (e) => { const f = e.target.files?.[0]; if (f) importFile(f); e.target.value = ''; } }),
           data.readonly ? h('span', { className: 'pp-badge pp-badge--warn' }, runtime.t('palette.readonly').replace('{reason}', data.reason ?? '')) : null,
         ),
-        notice ? h('div', { className: 'pp-message' }, notice) : null,
+        notice ? h('div', { className: 'pp-message pp-message--top' }, notice) : null,
         creating ? h('div', { className: 'pp-create' },
           h('input', { className: 'pp-input', placeholder: runtime.t('manager.title'), value: newEntry.title, onChange: (e) => setNewEntry({ ...newEntry, title: e.target.value }) }),
           h('input', { className: 'pp-input', placeholder: runtime.t('manager.scene'), value: newEntry.scene, onChange: (e) => setNewEntry({ ...newEntry, scene: e.target.value }) }),
@@ -886,6 +898,8 @@ window.__ModuleLoader__.load({
 .pp-badge--warn{background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.18));color:var(--dsw-alias-state-warn-label,#8a5a00)}
 .pp-panel__foot{padding:6px 10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));font-size:11px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.55))}
 .pp-message{margin:0 8px 6px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.14));color:var(--dsw-alias-state-warn-label,inherit);font-size:12px}
+.pp-message--top{margin:8px 8px 0}
+.pp-message--inline{margin:0;flex-basis:100%}
 .pp-hint{padding:12px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5));font-size:12px}
 .pp-toolbar-button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:transparent;color:inherit;font-size:12px;cursor:pointer}
 .pp-toolbar-button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}

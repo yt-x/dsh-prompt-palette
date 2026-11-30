@@ -274,12 +274,17 @@ test('管理页切换变体：未保存正文不被静默覆盖', () => {
   assert.equal(
     decide({ draftVariantId: 'v1', draftBody: '正在编辑', variantId: 'v2', storedBody: '原版正文' }),
     'block',
-    '有未保存修改时切到别的变体应被拒绝',
+    '有未保存修改时切到别的变体应被拒绝（草稿保持不变）',
   );
   assert.equal(
-    decide({ draftVariantId: 'v1', draftBody: '原版正文', variantId: 'v2', storedBody: '原版正文' }),
+    decide({ draftVariantId: 'v1', draftBody: '原版正文', variantId: 'v2', storedBody: '原版正文', targetBody: '变体正文' }),
     'reload',
     '草稿与库内一致时应载入目标变体正文',
+  );
+  assert.equal(
+    decide({ draftVariantId: 'v1', draftBody: '原版正文', variantId: 'v2', storedBody: '原版正文', targetBody: '原版正文' }),
+    'select',
+    '两个变体正文相同时也要真正切到目标变体，而不是像没反应',
   );
 });
 
