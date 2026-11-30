@@ -85,6 +85,7 @@ window.__ModuleLoader__.load({
       'manager.exportFailed': '导出失败：{message}',
       'manager.noEntries': '还没有条目：点“新建 Prompt”，或先下载导入模板再导入。',
       'manager.dirtyVariant': '当前正文有未保存修改，先保存为新版本或恢复，再切换变体。',
+      'manager.savedTo': '已保存到变体：{name}',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -203,6 +204,32 @@ window.__ModuleLoader__.load({
       if (variantId === draftVariantId) return 'keep';
       if (String(draftBody ?? '') !== String(storedBody ?? '')) return 'block';
       return 'reload';
+    }
+
+    /**
+     * 管理页草稿与库内数据的同步判定。
+     * 返回 { draft, stored }：draft 为应显示的草稿，stored 为下一次比较用的库内快照。
+     * 关键：已选变体不会因为 data.rev 变化被拨回默认变体。
+     */
+    function decideDraftSync({ prev, draft, entry }) {
+      if (!entry) return { draft, stored: { entryId: null, variantId: null, body: null } };
+      const variants = entry.variants ?? [];
+      const sameEntry = prev?.entryId === entry.id;
+      const keepVariant = sameEntry && draft?.variantId && variants.some((item) => item.id === draft.variantId);
+      const variant = keepVariant
+        ? variants.find((item) => item.id === draft.variantId)
+        : defaultVariantOf(entry);
+      const body = currentTextOf(variant);
+      const stored = { entryId: entry.id, variantId: variant?.id ?? null, body };
+      if (!sameEntry) {
+        return { draft: { title: entry.title, scene: entry.scene ?? '', body, variantId: variant?.id ?? null }, stored };
+      }
+      const dirty = String(draft?.body ?? '') !== String(prev?.body ?? '');
+      if (dirty) {
+        // 用户正在编辑：保留正文与所选变体，只补标题场景。
+        return { draft: { ...draft, title: entry.title, scene: entry.scene ?? '', variantId: variant?.id ?? null }, stored };
+      }
+      return { draft: { title: entry.title, scene: entry.scene ?? '', body, variantId: variant?.id ?? null }, stored };
     }
 
     function closePalette() {
@@ -611,22 +638,14 @@ window.__ModuleLoader__.load({
       const archived = entries.filter((entry) => entry.archivedAt);
       const selected = entries.find((entry) => entry.id === selectedId) ?? null;
 
-      const storedRef = useRef({ key: null, body: null });
+      const storedRef = useRef({ entryId: null, variantId: null, body: null });
+      const draftRef = useRef(draft);
+      draftRef.current = draft;
       useEffect(() => {
         if (!selected) return;
-        const variant = defaultVariantOf(selected);
-        const body = currentTextOf(variant);
-        const key = selected.id + ':' + (variant?.id ?? '');
-        const prev = storedRef.current;
-        storedRef.current = { key, body };
-        if (prev.key !== key) {
-          setDraft({ title: selected.title, scene: selected.scene ?? '', body, variantId: variant?.id ?? null });
-          return;
-        }
-        // 同一选中项：仅当草稿未被改动时才跟随库内变化（恢复旧版本等），避免吞掉未保存编辑。
-        setDraft((cur) => (cur.body === prev.body
-          ? { title: selected.title, scene: selected.scene ?? '', body, variantId: variant?.id ?? null }
-          : cur));
+        const next = decideDraftSync({ prev: storedRef.current, draft: draftRef.current, entry: selected });
+        storedRef.current = next.stored;
+        setDraft(next.draft);
       }, [selectedId, data.rev]);
 
       const guard = async (fn) => {
@@ -646,7 +665,17 @@ window.__ModuleLoader__.load({
       });
 
       const saveMeta = () => guard(() => runCommand({ type: 'updateEntry', entryId: selected.id, patch: { title: draft.title, scene: draft.scene } }));
-      const saveVersion = () => guard(() => runCommand({ type: 'editBody', entryId: selected.id, variantId: draft.variantId, text: draft.body }));
+      const saveVersion = async () => {
+        setNotice(null);
+        try {
+          await runCommand({ type: 'editBody', entryId: selected.id, variantId: draft.variantId, text: draft.body });
+          storedRef.current = { entryId: selected.id, variantId: draft.variantId, body: draft.body };
+          const name = (selected.variants ?? []).find((item) => item.id === draft.variantId)?.name || runtime.t('palette.default');
+          setNotice(runtime.t('manager.savedTo').replace('{name}', name));
+        } catch (error) {
+          setNotice(error.message || String(error));
+        }
+      };
       const switchVariant = (variant) => {
         const current = (selected.variants ?? []).find((item) => item.id === draft.variantId);
         const decision = decideVariantSwitch({
@@ -655,13 +684,18 @@ window.__ModuleLoader__.load({
           variantId: variant.id,
           storedBody: currentTextOf(current),
         });
-        if (decision === 'reload') setDraft({ ...draft, variantId: variant.id, body: currentTextOf(variant) });
+        if (decision === 'reload') {
+          setDraft({ ...draft, variantId: variant.id, body: currentTextOf(variant) });
+          storedRef.current = { entryId: selected.id, variantId: variant.id, body: currentTextOf(variant) };
+        }
         if (decision === 'block') setNotice(runtime.t('manager.dirtyVariant'));
         return decision;
       };
       const addVariant = () => guard(async () => {
         const out = await runCommand({ type: 'addVariant', entryId: selected.id, name: variantName, text: draft.body });
         setVariantName('');
+        // 新变体已带当前正文，视为已保存：同步库内快照，避免下一次 data.rev 变化把它当成未保存改动。
+        storedRef.current = { entryId: selected.id, variantId: out.result.variantId, body: draft.body };
         setDraft((prev) => ({ ...prev, variantId: out.result.variantId }));
       });
 
@@ -896,7 +930,7 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots', 'locale', 'sessions', 'sidebarRightTabs', 'shortcuts'],
-      __internals: { decideVariantSwitch, currentTextOf, defaultVariantOf },
+      __internals: { decideVariantSwitch, decideDraftSync, currentTextOf, defaultVariantOf },
       apply(ctx) {
         runtime.ctx = ctx;
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'prompt-palette: dictionaries');

@@ -233,6 +233,37 @@ test('条目右键展开变体，点击变体插入该变体正文', async () =>
   assert.equal(spy.calls.inserted[0].text, '变体正文', '插入内容应来自所选变体而不是原版');
 });
 
+test('管理页同步不让已选变体被拨回默认变体', () => {
+  const sync = mod.__internals.decideDraftSync;
+  const entry = entryFixture();
+  // 1) 用户已选中 v2：库内 rev 变化后仍应停留在 v2
+  const after = sync({
+    prev: { entryId: 'e1', variantId: 'v2', body: '变体正文' },
+    draft: { title: '第一性原理', scene: '通用', body: '变体正文', variantId: 'v2' },
+    entry,
+  });
+  assert.equal(after.draft.variantId, 'v2', '已选变体不得被拨回默认变体');
+  assert.equal(after.draft.body, '变体正文', '正文应保持所选变体内容');
+
+  // 2) 正在编辑：保留正文与所选变体
+  const editing = sync({
+    prev: { entryId: 'e1', variantId: 'v2', body: '变体正文' },
+    draft: { title: '第一性原理', scene: '通用', body: '还没保存的新正文', variantId: 'v2' },
+    entry,
+  });
+  assert.equal(editing.draft.variantId, 'v2', '编辑中不得切换变体');
+  assert.equal(editing.draft.body, '还没保存的新正文', '编辑中不得覆盖正文');
+
+  // 3) 换条目：回到新条目的默认变体
+  const other = { ...entryFixture(), id: 'e2', defaultVariantId: 'v1' };
+  const switched = sync({
+    prev: { entryId: 'e1', variantId: 'v2', body: '变体正文' },
+    draft: { title: '第一性原理', scene: '通用', body: '变体正文', variantId: 'v2' },
+    entry: other,
+  });
+  assert.equal(switched.draft.variantId, 'v1', '切换条目应载入新条目默认变体');
+});
+
 test('管理页切换变体：未保存正文不被静默覆盖', () => {
   const decide = mod.__internals.decideVariantSwitch;
   assert.equal(
