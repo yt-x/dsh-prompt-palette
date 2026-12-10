@@ -87,6 +87,20 @@ window.__ModuleLoader__.load({
       'manager.dirtyVariant': '当前正文有未保存修改，先保存为新版本或恢复，再切换变体。',
       'manager.savedTo': '已保存到变体：{name}',
       'manager.switched': '当前编辑的是变体：{name}',
+      'sync.title': '云端同步（WebDAV）',
+      'sync.url': '服务器地址',
+      'sync.user': '用户名',
+      'sync.password': '应用密码',
+      'sync.passwordKeep': '留空则沿用已保存的密码',
+      'sync.dir': '远端目录',
+      'sync.save': '保存配置',
+      'sync.run': '立即同步',
+      'sync.saved': '同步配置已保存',
+      'sync.notConfigured': '尚未配置同步',
+      'sync.localRev': '本地 rev',
+      'sync.baseRev': '上次同步 rev',
+      'sync.never': '尚未同步过',
+      'sync.conflictHint': '两侧都有改动时会停下来，只备份不覆盖，由你决定保留哪一份。',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -632,6 +646,10 @@ window.__ModuleLoader__.load({
       const [variantName, setVariantName] = useState('');
       const [notice, setNoticeState] = useState(null);
       const [conflictMode, setConflictMode] = useState('skip');
+      const [sync, setSync] = useState({ configured: false, loading: true });
+      const [syncForm, setSyncForm] = useState({ baseUrl: '', username: '', password: '', remoteDir: '' });
+      const [syncBusy, setSyncBusy] = useState(false);
+      const [syncMessage, setSyncMessage] = useState(null);
       const fileRef = useRef(null);
       const noticeRef = useRef(false);
       const setNotice = (value) => {
@@ -640,6 +658,61 @@ window.__ModuleLoader__.load({
       };
 
       useEffect(() => { loadState().catch(() => {}); }, []);
+
+      const loadSync = async () => {
+        const { json } = await api('/sync');
+        if (!json.ok) return;
+        setSync(json);
+        setSyncForm((prev) => ({
+          baseUrl: prev.baseUrl || json.baseUrl || 'https://dav.jianguoyun.com/dav',
+          username: prev.username || json.username || '',
+          password: prev.password,
+          remoteDir: prev.remoteDir || json.remoteDir || '/dsh-prompt-palette',
+        }));
+      };
+      useEffect(() => { loadSync().catch(() => {}); }, []);
+
+      const saveSyncConfig = async () => {
+        setSyncBusy(true);
+        setSyncMessage(null);
+        try {
+          const { json } = await api('/sync/config', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(syncForm),
+          });
+          if (!json.ok) {
+            setSyncMessage(json.message || '保存失败');
+            return;
+          }
+          setSync(json);
+          setSyncForm((prev) => ({ ...prev, password: '' }));
+          setSyncMessage(runtime.t('sync.saved'));
+        } catch (error) {
+          setSyncMessage(error.message || String(error));
+        } finally {
+          setSyncBusy(false);
+        }
+      };
+
+      const runSync = async () => {
+        setSyncBusy(true);
+        setSyncMessage(null);
+        try {
+          const { json } = await api('/sync/run', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: '{}',
+          });
+          setSyncMessage(json.message || json.code || '同步结束');
+          if (json.action === 'pull' || json.action === 'in-sync') await loadState();
+          await loadSync();
+        } catch (error) {
+          setSyncMessage(error.message || String(error));
+        } finally {
+          setSyncBusy(false);
+        }
+      };
 
       /* 提示是一次性反馈：用户一旦继续编辑就清掉，避免旧提示长期驻留。 */
       const clearNotice = () => {
@@ -882,6 +955,35 @@ window.__ModuleLoader__.load({
           ),
           detail,
         ),
+        h('div', { className: 'pp-section pp-sync' },
+          h('div', { className: 'pp-section__title' }, runtime.t('sync.title')),
+          h('div', { className: 'pp-sync__grid' },
+            h('label', { className: 'pp-field' }, runtime.t('sync.url'),
+              h('input', { className: 'pp-input', value: syncForm.baseUrl, onChange: (e) => setSyncForm({ ...syncForm, baseUrl: e.target.value }) })),
+            h('label', { className: 'pp-field' }, runtime.t('sync.user'),
+              h('input', { className: 'pp-input', value: syncForm.username, onChange: (e) => setSyncForm({ ...syncForm, username: e.target.value }) })),
+            h('label', { className: 'pp-field' }, runtime.t('sync.password'),
+              h('input', {
+                className: 'pp-input',
+                type: 'password',
+                placeholder: sync.hasPassword ? runtime.t('sync.passwordKeep') : '',
+                value: syncForm.password,
+                onChange: (e) => setSyncForm({ ...syncForm, password: e.target.value }),
+              })),
+            h('label', { className: 'pp-field' }, runtime.t('sync.dir'),
+              h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
+          ),
+          h('div', { className: 'pp-actions' },
+            h('button', { type: 'button', className: 'pp-btn', onClick: saveSyncConfig, disabled: syncBusy }, runtime.t('sync.save')),
+            h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: runSync, disabled: syncBusy || !sync.configured }, runtime.t('sync.run')),
+            h('span', { className: 'pp-hint' },
+              sync.configured
+                ? `${runtime.t('sync.localRev')} ${data.rev} · ${runtime.t('sync.baseRev')} ${sync.baseRev ?? '-'} · ${sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString() : runtime.t('sync.never')}`
+                : runtime.t('sync.notConfigured')),
+          ),
+          syncMessage ? h('div', { className: 'pp-message' }, syncMessage) : null,
+          h('div', { className: 'pp-hint' }, runtime.t('sync.conflictHint')),
+        ),
       );
     }
 
@@ -933,6 +1035,8 @@ window.__ModuleLoader__.load({
 .pp-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
 .pp-actions{display:flex;gap:6px;flex-wrap:wrap}
 .pp-section{border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));padding-top:8px;display:flex;flex-direction:column;gap:6px}
+.pp-sync{padding:8px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.pp-sync__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .pp-section__title{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-caption,rgba(0,0,0,.55));margin-top:6px}
 .pp-variant{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
 .pp-variant--active .pp-link{font-weight:700}

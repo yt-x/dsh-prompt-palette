@@ -117,6 +117,17 @@ globalThis.fetch = async (url, init) => {
     posted.push(JSON.parse(init.body));
     return { ok: true, status: 200, json: async () => ({ ok: true, rev: server.rev + 1, result: {} }) };
   }
+  if (path.endsWith('/sync/config')) {
+    posted.push({ syncConfig: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, configured: true, hasPassword: true, baseRev: null }) };
+  }
+  if (path.endsWith('/sync/run')) {
+    posted.push({ syncRun: true });
+    return { ok: true, status: 200, json: async () => ({ ok: true, action: 'in-sync', message: '一致' }) };
+  }
+  if (path.endsWith('/sync')) {
+    return { ok: true, status: 200, json: async () => ({ ok: true, configured: false }) };
+  }
   return { ok: true, status: 200, json: async () => ({ ok: true }) };
 };
 globalThis.requestAnimationFrame = (fn) => fn();
@@ -288,3 +299,23 @@ test('库内 rev 变化后仍停留在所选变体', async () => {
 
 
 
+
+test('同步设置：保存配置会把地址与账号提交给宿主', async () => {
+  const page = mountManager();
+  await page.refresh();
+  page.click(clickableWithText('sync.save'));
+  await page.refresh();
+
+  const saved = posted.filter((item) => item.syncConfig)[0];
+  assert.ok(saved, '应提交一次同步配置');
+  assert.equal(saved.syncConfig.baseUrl, 'https://dav.jianguoyun.com/dav', '默认填入坚果云地址');
+  assert.equal(saved.syncConfig.remoteDir, '/dsh-prompt-palette');
+});
+
+test('同步设置：未配置时“立即同步”不可点', async () => {
+  const page = mountManager();
+  await page.refresh();
+  const run = collect(page.tree, (node) => typeof node.props?.children === 'string' && node.props.children === 'sync.run')[0];
+  assert.ok(run, '应渲染立即同步按钮');
+  assert.equal(run.props.disabled, true, '未配置同步时按钮应禁用');
+});

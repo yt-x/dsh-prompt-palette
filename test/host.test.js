@@ -113,3 +113,52 @@ test('损坏的库文件进入只读保护而不是被覆盖', async () => {
   assert.equal(fs.readFileSync(path.join(dir, 'library.json'), 'utf8'), '{ not json');
   disposers.forEach((fn) => fn());
 });
+
+test('同步配置：保存后读回不含密码，未配置时拒绝执行', async () => {
+  const { routes, disposers } = boot();
+  const api = routes[0];
+
+  const empty = await request(api, 'POST', '/__prompt-palette/api/sync/run', {});
+  assert.equal(empty.status, 400);
+  assert.equal(empty.json.code, 'not-configured');
+
+  const saved = await request(api, 'POST', '/__prompt-palette/api/sync/config', {
+    baseUrl: 'https://dav.jianguoyun.com/dav/',
+    username: 'me@example.com',
+    password: 'super-secret-app-pass',
+    remoteDir: '/dsh/palette',
+  });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.configured, true);
+  assert.equal(saved.json.hasPassword, true);
+  assert.ok(!JSON.stringify(saved.json).includes('super-secret-app-pass'), '响应里不能出现密码');
+
+  const status = await request(api, 'GET', '/__prompt-palette/api/sync');
+  assert.equal(status.json.configured, true);
+  assert.equal(status.json.remoteDir, '/dsh/palette');
+  assert.ok(!JSON.stringify(status.json).includes('super-secret-app-pass'));
+
+  const onDisk = JSON.parse(fs.readFileSync(path.join(home, 'storages', 'prompt-palette', 'sync.json'), 'utf8'));
+  assert.equal(onDisk.password, 'super-secret-app-pass', '密码只保存在本机配置文件中');
+  await request(api, 'POST', '/__prompt-palette/api/command', {
+    command: { type: 'createEntry', entry: { title: '同步测试', body: '正文' } },
+  });
+  const libraryText = fs.readFileSync(path.join(home, 'storages', 'prompt-palette', 'library.json'), 'utf8');
+  assert.ok(!libraryText.includes('super-secret-app-pass'), '库文件里不得出现密码');
+  const exported = await request(api, 'GET', '/__prompt-palette/api/export');
+  assert.ok(!JSON.stringify(exported.json).includes('super-secret-app-pass'), '导出内容不得包含密码');
+  disposers.forEach((fn) => fn());
+});
+
+test('同步配置：非法地址被拒绝', async () => {
+  const { routes, disposers } = boot();
+  const api = routes[0];
+  const bad = await request(api, 'POST', '/__prompt-palette/api/sync/config', {
+    baseUrl: 'ftp://example.com/dav',
+    username: 'u',
+    password: 'p',
+  });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.code, 'invalid-url');
+  disposers.forEach((fn) => fn());
+});

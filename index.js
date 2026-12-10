@@ -12,6 +12,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyCommand, emptyLibrary, exportPayload, sanitizeLoadedLibrary } from './lib/model.js';
+import { validateSyncConfig, redactSyncConfig } from './lib/sync.js';
+import { WebDavClient } from './lib/webdav.js';
+import { performSync } from './lib/sync-run.js';
 
 export const inject = ['webServer'];
 
@@ -112,6 +115,35 @@ class LibraryStore {
     fs.renameSync(tmp, this.file);
   }
 
+  rawText() {
+    return fs.readFileSync(this.file, 'utf8');
+  }
+
+  /** 同步冲突：把当前库另存一份，不动原库。 */
+  writeConflictCopy(name) {
+    const target = path.join(this.dir, name);
+    fs.copyFileSync(this.file, target);
+    return name;
+  }
+
+  /** 拉取前备份，便于回退。 */
+  backupBeforePull(now = new Date()) {
+    if (!fs.existsSync(this.file)) return null;
+    const name = `library.before-pull-${now.toISOString().replace(/[-:T]/g, '').slice(0, 14)}.json`;
+    fs.copyFileSync(this.file, path.join(this.dir, name));
+    return name;
+  }
+
+  /** 用远端内容替换本地库；格式非法时抛错且不改动原库。 */
+  replaceWithRemote(text) {
+    const parsed = sanitizeLoadedLibrary(JSON.parse(text));
+    this.#persist(parsed);
+    this.library = parsed;
+    this.readonly = false;
+    this.reason = null;
+    return parsed.rev;
+  }
+
   snapshot() {
     return {
       readonly: this.readonly,
@@ -152,6 +184,47 @@ class LibraryStore {
   }
 }
 
+/**
+ * 同步配置单独存盘：只放本机，权限收紧，绝不进入 library.json 与导出包。
+ */
+class SyncConfigStore {
+  constructor(dir, logger) {
+    this.dir = dir;
+    this.file = path.join(dir, 'sync.json');
+    this.logger = logger;
+  }
+
+  read() {
+    if (!fs.existsSync(this.file)) return null;
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (!raw || typeof raw !== 'object') return null;
+      return raw;
+    } catch (error) {
+      this.logger.warn?.(`[prompt-palette] sync.json 无法解析：${error.message}`);
+      return null;
+    }
+  }
+
+  write(config) {
+    fs.mkdirSync(this.dir, { recursive: true });
+    const tmp = `${this.file}.tmp-${process.pid}`;
+    fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, this.file);
+    try {
+      fs.chmodSync(this.file, 0o600);
+    } catch {
+      /* Windows 上 chmod 语义有限，失败不影响使用 */
+    }
+    return config;
+  }
+
+  merge(patch) {
+    const current = this.read() ?? {};
+    return this.write({ ...current, ...patch });
+  }
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -178,9 +251,24 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
+function isJson(req) {
+  return String(req.headers?.['content-type'] ?? '').toLowerCase().startsWith('application/json');
+}
+
+async function parseJsonBody(req, res) {
+  const text = await readBody(req);
+  try {
+    return JSON.parse(text || '{}');
+  } catch {
+    sendJson(res, 400, { ok: false, code: 'bad-json', message: '请求体不是合法 JSON' });
+    return undefined;
+  }
+}
+
 export function apply(ctx) {
   const logger = ctx.logger ?? console;
   const store = new LibraryStore(logger);
+  const syncStore = new SyncConfigStore(store.dir, logger);
   ctx.effect(() => {
     store.open();
     return () => store.dispose();
@@ -244,6 +332,92 @@ export function apply(ctx) {
           } catch (error) {
             const status = error.code === 'readonly' ? 409 : 400;
             sendJson(res, status, { ok: false, code: error.code || 'command-failed', message: error.message });
+          }
+          return;
+        }
+        if (req.method === 'GET' && route === '/sync') {
+          const config = syncStore.read();
+          sendJson(res, 200, {
+            ok: true,
+            ...redactSyncConfig(config),
+            localRev: store.snapshot().rev,
+            readonly: store.snapshot().readonly,
+          });
+          return;
+        }
+        if (req.method === 'POST' && route === '/sync/config') {
+          if (!isJson(req)) {
+            sendJson(res, 415, { ok: false, code: 'unsupported-media-type', message: '请求体必须是 application/json' });
+            return;
+          }
+          const parsed = await parseJsonBody(req, res);
+          if (parsed === undefined) return;
+          const previous = syncStore.read();
+          const candidate = { ...(parsed ?? {}) };
+          // 密码留空表示沿用已保存的密码，避免每次同步都要重新输入。
+          if ((!candidate.password || candidate.password === '') && previous?.password) {
+            candidate.password = previous.password;
+          }
+          const checked = validateSyncConfig(candidate);
+          if (!checked.ok) {
+            sendJson(res, 400, { ok: false, code: checked.code, message: checked.message });
+            return;
+          }
+          // 换了地址或账号，之前的同步基线失效，必须重新判定。
+          const sameTarget = previous
+            && previous.baseUrl === checked.config.baseUrl
+            && previous.username === checked.config.username
+            && previous.remoteDir === checked.config.remoteDir;
+          syncStore.write({
+            ...checked.config,
+            baseRev: sameTarget && Number.isInteger(previous.baseRev) ? previous.baseRev : null,
+            lastSyncAt: sameTarget ? previous.lastSyncAt ?? null : null,
+            lastAction: sameTarget ? previous.lastAction ?? null : null,
+          });
+          sendJson(res, 200, { ok: true, ...redactSyncConfig(syncStore.read()) });
+          return;
+        }
+        if (req.method === 'POST' && route === '/sync/run') {
+          if (!isJson(req)) {
+            sendJson(res, 415, { ok: false, code: 'unsupported-media-type', message: '请求体必须是 application/json' });
+            return;
+          }
+          const config = syncStore.read();
+          if (!config) {
+            sendJson(res, 400, { ok: false, code: 'not-configured', message: '还没有配置同步，请先填写 WebDAV 信息' });
+            return;
+          }
+          if (store.snapshot().readonly) {
+            sendJson(res, 409, { ok: false, code: 'readonly', message: store.snapshot().reason || '当前为只读模式，不能同步' });
+            return;
+          }
+          const client = new WebDavClient({
+            baseUrl: config.baseUrl,
+            username: config.username,
+            password: config.password,
+            remoteDir: config.remoteDir,
+          });
+          try {
+            const result = await performSync({ store, config, client });
+            syncStore.merge({
+              baseRev: result.baseRev ?? config.baseRev ?? null,
+              lastSyncAt: new Date().toISOString(),
+              lastAction: result.action,
+              lastMessage: result.message,
+            });
+            sendJson(res, 200, {
+              ok: result.action !== 'conflict' && result.action !== 'error',
+              ...result,
+              localRev: store.snapshot().rev,
+              ...redactSyncConfig(syncStore.read()),
+            });
+          } catch (error) {
+            syncStore.merge({ lastSyncAt: new Date().toISOString(), lastAction: 'error', lastMessage: error.message });
+            sendJson(res, 400, {
+              ok: false,
+              code: error.code || 'sync-failed',
+              message: error.message,
+            });
           }
           return;
         }
