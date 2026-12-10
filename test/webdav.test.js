@@ -111,13 +111,13 @@ function client(overrides = {}) {
 }
 
 test('stat：文件不存在返回 exists=false，不抛错', async () => {
-  const out = await client().stat('dsh-prompt-palette/library.json');
+  const out = await client().stat('library.json');
   assert.equal(out.exists, false);
 });
 
 test('put → stat → get 往返，ETag 可读', async () => {
   const c = client();
-  const fileName = 'dsh-prompt-palette/library.json';
+  const fileName = 'library.json';
   const put = await c.put(fileName, '{"rev":3,"entries":[]}', {});
   assert.ok(put.etag, '上传后应拿到 ETag');
 
@@ -132,7 +132,7 @@ test('put → stat → get 往返，ETag 可读', async () => {
 
 test('put 带过期 If-Match 返回 412，映射为 precondition-failed', async () => {
   const c = client();
-  const fileName = 'dsh-prompt-palette/library.json';
+  const fileName = 'library.json';
   await c.put(fileName, '{"rev":4,"entries":[]}', {});
   await assert.rejects(
     () => c.put(fileName, '{"rev":5,"entries":[]}', { ifMatch: 'stale-etag' }),
@@ -142,7 +142,7 @@ test('put 带过期 If-Match 返回 412，映射为 precondition-failed', async 
 
 test('密码错误映射为 unauthorized', async () => {
   await assert.rejects(
-    () => client({ password: 'wrong' }).stat('dsh-prompt-palette/library.json'),
+    () => client({ password: 'wrong' }).stat('library.json'),
     (error) => error instanceof WebDavError && error.code === 'unauthorized' && error.status === 401,
   );
 });
@@ -164,9 +164,19 @@ test('ensureDir 逐级 MKCOL，已存在目录不报错', async () => {
 test('同步只碰目标库文件，不请求锁文件', async () => {
   state.requests.length = 0;
   const c = client();
-  await c.stat('dsh-prompt-palette/library.json');
-  await c.get('dsh-prompt-palette/library.json');
-  await c.put('dsh-prompt-palette/library.json', '{"rev":6,"entries":[]}', {});
+  await c.stat('library.json');
+  await c.get('library.json');
+  await c.put('library.json', '{"rev":6,"entries":[]}', {});
   assert.ok(state.requests.length >= 3);
   assert.ok(!state.requests.some((line) => line.includes('library.lock')), '不得请求 library.lock');
+});
+
+test('中文与空格的远端目录会被逐段编码', async () => {
+  const c = client({ remoteDir: '/我的坚果云/Prompt 库' });
+  state.requests.length = 0;
+  await c.put('library.json', '{"rev":9,"entries":[]}', {});
+  const encoded = state.requests.find((line) => line.startsWith('PUT '));
+  assert.ok(encoded, '应发出 PUT 请求');
+  assert.match(encoded, /%E6%88%91%E7%9A%84%E5%9D%9A%E6%9E%9C%E4%BA%91/, '中文目录应被百分号编码');
+  assert.match(encoded, /Prompt%20%E5%BA%93/, '空格应编码为 %20');
 });

@@ -8,7 +8,7 @@
 
 - 新增 `lib/gist.js`：`stat`/`get`/`put`（创建与更新）/`ensureDir` 空实现。
 - 同步配置支持 `backend: 'gist'`：`token` 必填、`gistId` 可留空（首次上传时自动创建并回写）。
-- 首次上传创建私有 Gist（`public: false`），文件名固定 `dsh-prompt-palette/library.json`。
+- 首次上传创建私有 Gist（`public: false`），Gist 内文件名固定 `library.json`。
 - 冲突检测：Gist API 不支持条件写，改为读取时记录 ETag，写入前用 `If-None-Match` 预检；返回 200 说明远端变了，按冲突处理。
 - 文件内容被截断（`truncated`）时回落到 `raw_url` 读全文。
 - 管理页同步区增加后端选择，按后端显示不同字段。

@@ -74,7 +74,7 @@ test('配置校验：合法输入被规范化，末尾斜杠被去掉', () => {
   assert.equal(out.config.baseUrl, 'https://dav.jianguoyun.com/dav');
   assert.equal(out.config.username, 'me@example.com');
   assert.equal(out.config.remoteDir, '/dsh/palette');
-  assert.equal(out.config.remoteFile, 'dsh-prompt-palette/library.json');
+  assert.equal(out.config.remoteFile, 'library.json');
 });
 
 test('配置摘要绝不包含密码', () => {

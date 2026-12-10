@@ -33,7 +33,7 @@ before(async () => {
       return;
     }
 
-    const fileOf = (gist) => gist.files['dsh-prompt-palette/library.json'];
+    const fileOf = (gist) => gist.files['library.json'];
 
     if (req.method === 'GET' && url.pathname.startsWith('/gists/')) {
       const id = url.pathname.split('/').pop();
@@ -56,7 +56,7 @@ before(async () => {
       res.end(JSON.stringify({
         id,
         files: {
-          'dsh-prompt-palette/library.json': {
+          'library.json': {
             size: file.content.length,
             truncated: state.truncate,
             content: state.truncate ? '' : file.content,
@@ -80,8 +80,8 @@ before(async () => {
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
       if (req.method === 'POST' && url.pathname === '/gists') {
         const id = `gist${state.gists.size + 1}`;
-        const content = body.files['dsh-prompt-palette/library.json'].content;
-        state.gists.set(id, { etag: nextEtag(), files: { 'dsh-prompt-palette/library.json': { content } } });
+        const content = body.files['library.json'].content;
+        state.gists.set(id, { etag: nextEtag(), files: { 'library.json': { content } } });
         res.statusCode = 201;
         res.setHeader('etag', `"${state.gists.get(id).etag}"`);
         res.end(JSON.stringify({ id }));
@@ -95,7 +95,7 @@ before(async () => {
           res.end('{"message":"Not Found"}');
           return;
         }
-        gist.files['dsh-prompt-palette/library.json'].content = body.files['dsh-prompt-palette/library.json'].content;
+        gist.files['library.json'].content = body.files['library.json'].content;
         gist.etag = nextEtag();
         res.statusCode = 200;
         res.setHeader('etag', `"${gist.etag}"`);
@@ -136,7 +136,7 @@ test('首次上传会创建私有 Gist 并返回 remoteRef', async () => {
   const put = await c.put('{"rev":3,"entries":[]}', {});
   assert.ok(put.remoteRef, '应返回新建的 Gist ID');
   assert.equal(c.gistId, put.remoteRef);
-  assert.equal(JSON.parse(state.gists.get(put.remoteRef).files['dsh-prompt-palette/library.json'].content).rev, 3);
+  assert.equal(JSON.parse(state.gists.get(put.remoteRef).files['library.json'].content).rev, 3);
 });
 
 test('get 能读回内容与 etag；truncated 时走 raw_url', async () => {
@@ -182,7 +182,7 @@ test('Gist 配置校验：缺 Token、格式错误、合法输入', () => {
   assert.equal(ok.ok, true);
   assert.equal(ok.config.backend, 'gist');
   assert.equal(ok.config.gistId, null);
-  assert.equal(ok.config.remoteFile, 'dsh-prompt-palette/library.json');
+  assert.equal(ok.config.remoteFile, 'library.json');
 });
 
 test('Gist 配置摘要不含 Token', () => {

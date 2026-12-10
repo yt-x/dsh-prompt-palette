@@ -14,7 +14,7 @@ let server;
 let baseUrl;
 let workdir;
 
-const FILE = '/palette/dsh-prompt-palette/library.json';
+const FILE = '/palette/library.json';
 
 function etag() {
   remote.seq += 1;

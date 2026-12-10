@@ -19,7 +19,32 @@ DSH Desktop 的 `desktop` Profile 由应用独占管理，命令行 `dsh plugin 
 | 卸载 | 应用内插件页移除，或 `dsh plugin --profile <name> remove dsh-prompt-palette`，再重启 |
 | 本地开发 | `dsh plugin --profile <name> add <本仓库绝对路径>`，改源码后重启 |
 
-库文件固定在 `$DSH_HOME/storages/prompt-palette/library.json`，不随插件目录或版本变化，升降级都不丢数据。数据不跨设备同步：新设备装好插件后，在管理页「导入」之前导出的 JSON 即可。
+库文件固定在 `$DSH_HOME/storages/prompt-palette/library.json`，不随插件目录或版本变化，升降级都不丢数据。跨设备可以手动导出/导入 JSON，也可以配置可选的云端同步（见下节）。
+
+## 云端同步（可选）
+
+两种后端，都是整库快照、手动触发：WebDAV（坚果云、Nextcloud、群晖等）与 GitHub Gist。管理页底部只显示一行状态，点「配置」展开表单。
+
+### 坚果云 WebDAV
+
+1. 坚果云「账户信息 → 安全选项 → 添加应用密码」，得到一串专用密码（不是登录密码）。
+2. 管理页底部「云端同步 → 配置」：地址 `https://dav.jianguoyun.com/dav`，用户名填坚果云账号邮箱，密码填上一步的应用密码。
+3. 「远端目录」填相对「我的坚果云」根目录的路径，默认 `dsh-prompt-palette`。想放进已有目录就填那个目录，例如 `Prompt库/DSH`；填 `/` 表示根目录。
+4. 不需要手动建目录：首次同步会逐级创建。若账号没有建目录权限，先在坚果云里手动建好同名目录再填。
+5. 同步完成后文件位置是「我的坚果云/<远端目录>/library.json」，这个文件名固定，不含锁文件。
+
+目录名可用中文和空格，路径会逐段做百分号编码。
+
+### GitHub Gist
+
+不需要文件夹，也不需要事先建文件：
+
+1. 建 Token：classic token 勾选 `gist`；fine-grained token 选 Gists 的 read/write。
+2. 「配置」里把同步方式切到 GitHub Gist，填入 Token，「Gist ID」留空。
+3. 点「立即同步」：首次会创建一个 secret（私有）Gist，内含一个 `library.json`，内容是整库 JSON；新建的 Gist ID 会自动写回本机配置。
+4. 想复用已有 Gist：把它的 ID 填进「Gist ID」。如果该 Gist 里还没有 `library.json`，首次同步会把本地库写进去。
+
+两个后端都遵守同一套冲突规则：两侧都有改动时停下，只把本地备份成 `library.conflict-<时间戳>.json`，不覆盖任何一侧。
 
 ## 自检
 
@@ -33,6 +58,9 @@ DSH Desktop 的 `desktop` Profile 由应用独占管理，命令行 `dsh plugin 
 | `client.js` | client 半区：Tab 面板、工具栏回退按钮、右栏管理页 |
 | `lib/model.js` | 纯函数命令层（条目、变体、版本、有效性、导入） |
 | `lib/search.js` | 加权模糊搜索（标题 > 变体名 > 场景 > 正文） |
+| `lib/sync.js` | 同步配置校验与「上传/下载/冲突」判定 |
+| `lib/sync-run.js` | 一次同步的编排：拉取、推送、冲突副本 |
+| `lib/webdav.js`、`lib/gist.js` | 两个同步后端的传输实现 |
 
 ## 文档导航
 
