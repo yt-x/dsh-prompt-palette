@@ -107,6 +107,8 @@ window.__ModuleLoader__.load({
       'sync.localRev': '本地 rev',
       'sync.baseRev': '上次同步 rev',
       'sync.never': '尚未同步过',
+      'sync.setup': '配置',
+      'sync.collapse': '收起',
       'sync.conflictHint': '两侧都有改动时会停下来，只备份不覆盖，由你决定保留哪一份。',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
@@ -657,6 +659,7 @@ window.__ModuleLoader__.load({
       const [syncForm, setSyncForm] = useState({ backend: 'webdav', baseUrl: '', username: '', password: '', remoteDir: '', token: '', gistId: '' });
       const [syncBusy, setSyncBusy] = useState(false);
       const [syncMessage, setSyncMessage] = useState(null);
+      const [syncOpen, setSyncOpen] = useState(false);
       const fileRef = useRef(null);
       const noticeRef = useRef(false);
       const setNotice = (value) => {
@@ -670,6 +673,8 @@ window.__ModuleLoader__.load({
         const { json } = await api('/sync');
         if (!json.ok) return;
         setSync(json);
+        // 首次使用自动展开配置；已配置则保持收起，侧边栏只留一行状态。
+        if (json.configured !== true) setSyncOpen(true);
         setSyncForm((prev) => ({
           backend: prev.backend === 'gist' || json.backend === 'gist' ? 'gist' : 'webdav',
           baseUrl: prev.baseUrl || json.baseUrl || 'https://dav.jianguoyun.com/dav',
@@ -965,64 +970,73 @@ window.__ModuleLoader__.load({
           ),
           detail,
         ),
-        h('div', { className: 'pp-section pp-sync' },
-          h('div', { className: 'pp-section__title' }, runtime.t('sync.title')),
-          h('div', { className: 'pp-sync__grid' },
-            h('label', { className: 'pp-field' }, runtime.t('sync.backend'),
-              h('select', {
-                className: 'pp-input pp-select',
-                value: syncForm.backend,
-                onChange: (e) => setSyncForm({ ...syncForm, backend: e.target.value }),
-              },
-                h('option', { value: 'webdav' }, runtime.t('sync.backendWebdav')),
-                h('option', { value: 'gist' }, runtime.t('sync.backendGist')),
-              )),
-            syncForm.backend === 'gist'
-              ? h('label', { className: 'pp-field' }, runtime.t('sync.token'),
-                h('input', {
-                  className: 'pp-input',
-                  type: 'password',
-                  placeholder: sync.hasToken ? runtime.t('sync.tokenKeep') : 'ghp_...',
-                  value: syncForm.token,
-                  onChange: (e) => setSyncForm({ ...syncForm, token: e.target.value }),
-                }))
-              : h('label', { className: 'pp-field' }, runtime.t('sync.user'),
-                h('input', { className: 'pp-input', value: syncForm.username, onChange: (e) => setSyncForm({ ...syncForm, username: e.target.value }) })),
-            syncForm.backend === 'gist'
-              ? h('label', { className: 'pp-field' }, runtime.t('sync.gistId'),
-                h('input', {
-                  className: 'pp-input',
-                  placeholder: runtime.t('sync.gistIdHint'),
-                  value: syncForm.gistId,
-                  onChange: (e) => setSyncForm({ ...syncForm, gistId: e.target.value }),
-                }))
-              : h('label', { className: 'pp-field' }, runtime.t('sync.url'),
-                h('input', { className: 'pp-input', value: syncForm.baseUrl, onChange: (e) => setSyncForm({ ...syncForm, baseUrl: e.target.value }) })),
-            syncForm.backend === 'gist'
-              ? null
-              : h('label', { className: 'pp-field' }, runtime.t('sync.password'),
-                h('input', {
-                  className: 'pp-input',
-                  type: 'password',
-                  placeholder: sync.hasPassword ? runtime.t('sync.passwordKeep') : '',
-                  value: syncForm.password,
-                  onChange: (e) => setSyncForm({ ...syncForm, password: e.target.value }),
-                })),
-            syncForm.backend === 'gist'
-              ? null
-              : h('label', { className: 'pp-field' }, runtime.t('sync.dir'),
-                h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
-          ),
-          h('div', { className: 'pp-actions' },
-            h('button', { type: 'button', className: 'pp-btn', onClick: saveSyncConfig, disabled: syncBusy }, runtime.t('sync.save')),
-            h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: runSync, disabled: syncBusy || !sync.configured }, runtime.t('sync.run')),
-            h('span', { className: 'pp-hint' },
+        h('div', { className: 'pp-syncwrap' },
+          syncOpen ? h('div', { className: 'pp-syncpanel' },
+            h('div', { className: 'pp-section__title' }, runtime.t('sync.title')),
+            h('div', { className: 'pp-sync__grid' },
+              h('label', { className: 'pp-field' }, runtime.t('sync.backend'),
+                h('select', {
+                  className: 'pp-input pp-select',
+                  value: syncForm.backend,
+                  onChange: (e) => setSyncForm({ ...syncForm, backend: e.target.value }),
+                },
+                  h('option', { value: 'webdav' }, runtime.t('sync.backendWebdav')),
+                  h('option', { value: 'gist' }, runtime.t('sync.backendGist')),
+                )),
+              syncForm.backend === 'gist'
+                ? h('label', { className: 'pp-field' }, runtime.t('sync.token'),
+                  h('input', {
+                    className: 'pp-input',
+                    type: 'password',
+                    placeholder: sync.hasToken ? runtime.t('sync.tokenKeep') : 'ghp_...',
+                    value: syncForm.token,
+                    onChange: (e) => setSyncForm({ ...syncForm, token: e.target.value }),
+                  }))
+                : h('label', { className: 'pp-field' }, runtime.t('sync.user'),
+                  h('input', { className: 'pp-input', value: syncForm.username, onChange: (e) => setSyncForm({ ...syncForm, username: e.target.value }) })),
+              syncForm.backend === 'gist'
+                ? h('label', { className: 'pp-field' }, runtime.t('sync.gistId'),
+                  h('input', {
+                    className: 'pp-input',
+                    placeholder: runtime.t('sync.gistIdHint'),
+                    value: syncForm.gistId,
+                    onChange: (e) => setSyncForm({ ...syncForm, gistId: e.target.value }),
+                  }))
+                : h('label', { className: 'pp-field' }, runtime.t('sync.url'),
+                  h('input', { className: 'pp-input', value: syncForm.baseUrl, onChange: (e) => setSyncForm({ ...syncForm, baseUrl: e.target.value }) })),
+              syncForm.backend === 'gist'
+                ? null
+                : h('label', { className: 'pp-field' }, runtime.t('sync.password'),
+                  h('input', {
+                    className: 'pp-input',
+                    type: 'password',
+                    placeholder: sync.hasPassword ? runtime.t('sync.passwordKeep') : '',
+                    value: syncForm.password,
+                    onChange: (e) => setSyncForm({ ...syncForm, password: e.target.value }),
+                  })),
+              syncForm.backend === 'gist'
+                ? null
+                : h('label', { className: 'pp-field' }, runtime.t('sync.dir'),
+                  h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
+            ),
+            syncMessage ? h('div', { className: 'pp-message pp-message--inline' }, syncMessage) : null,
+            h('div', { className: 'pp-actions' },
+              h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: saveSyncConfig, disabled: syncBusy }, runtime.t('sync.save')),
+              h('button', { type: 'button', className: 'pp-btn', onClick: runSync, disabled: syncBusy || !sync.configured }, runtime.t('sync.run')),
+              h('button', { type: 'button', className: 'pp-link pp-link--muted', onClick: () => setSyncOpen(false) }, runtime.t('sync.collapse')),
+            ),
+            h('div', { className: 'pp-hint pp-hint--tight' }, runtime.t('sync.conflictHint')),
+          ) : null,
+          h('div', { className: 'pp-syncbar' },
+            h('span', { className: `pp-syncbar__dot${sync.configured ? ' pp-syncbar__dot--on' : ''}` }),
+            h('span', { className: 'pp-syncbar__label' }, runtime.t('sync.title')),
+            h('span', { className: 'pp-syncbar__state' },
               sync.configured
-                ? `${runtime.t('sync.localRev')} ${data.rev} · ${runtime.t('sync.baseRev')} ${sync.baseRev ?? '-'} · ${sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleString() : runtime.t('sync.never')}`
+                ? `${sync.backend === 'gist' ? 'Gist' : 'WebDAV'} · ${runtime.t('sync.localRev')} ${data.rev} · ${sync.lastSyncAt ? new Date(sync.lastSyncAt).toLocaleDateString() : runtime.t('sync.never')}`
                 : runtime.t('sync.notConfigured')),
+            h('button', { type: 'button', className: 'pp-link pp-link--muted', onClick: () => setSyncOpen(!syncOpen) },
+              syncOpen ? runtime.t('sync.collapse') : runtime.t('sync.setup')),
           ),
-          syncMessage ? h('div', { className: 'pp-message' }, syncMessage) : null,
-          h('div', { className: 'pp-hint' }, runtime.t('sync.conflictHint')),
         ),
       );
     }
@@ -1034,7 +1048,7 @@ window.__ModuleLoader__.load({
     const CSS = `
 .pp-panel{position:absolute;left:0;right:0;bottom:calc(100% + 8px);z-index:40;display:flex;flex-direction:column;max-height:46vh;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff));color:var(--dsw-alias-label-primary,#1b1b1f);border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));border-radius:12px;box-shadow:var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18));overflow:hidden;font-size:13px}
 .pp-panel__head{display:flex;gap:8px;align-items:center;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
-.pp-input{box-sizing:border-box;width:100%;padding:6px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.16));border-radius:8px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;outline:none}
+.pp-input{box-sizing:border-box;width:100%;padding:5px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.16));border-radius:6px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12.5px;outline:none}
 .pp-input:focus{border-color:var(--dsw-alias-brand-primary,#3b7ddd);box-shadow:0 0 0 2px var(--dsw-focus-ring-color,rgba(59,125,221,.25))}
 .pp-input--search{flex:1}
 .pp-input--body{min-height:150px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.5}
@@ -1055,29 +1069,36 @@ window.__ModuleLoader__.load({
 .pp-message{margin:0 8px 6px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.14));color:var(--dsw-alias-state-warn-label,inherit);font-size:12px}
 .pp-message--inline{margin:0;flex-basis:100%}
 .pp-hint{padding:12px;color:var(--dsw-alias-label-tertiary,rgba(0,0,0,.5));font-size:12px}
+.pp-hint--tight{padding:0;font-size:11px;line-height:1.45}
 .pp-toolbar-button{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));background:transparent;color:inherit;font-size:12px;cursor:pointer}
 .pp-toolbar-button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
-.pp-manager{display:flex;flex-direction:column;height:100%;min-height:0;font-size:13px;color:var(--dsw-alias-label-primary,#1b1b1f)}
-.pp-manager__bar{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));flex-wrap:wrap}
-.pp-btn{display:inline-block;padding:5px 10px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.16));background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;cursor:pointer;text-decoration:none}
+.pp-manager{display:flex;flex-direction:column;height:100%;min-height:0;font-size:13px;color:var(--dsw-alias-label-primary,#1b1b1f);position:relative}
+.pp-manager__bar{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;padding:8px 10px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff));border-bottom:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));flex-wrap:wrap}
+.pp-btn{display:inline-block;padding:4px 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.16));background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:12px;cursor:pointer;text-decoration:none}
 .pp-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .pp-btn:disabled{opacity:.45;cursor:default}
 .pp-btn--primary{background:var(--dsw-alias-button-primary-fill,#3b7ddd);border-color:var(--dsw-alias-button-primary-fill,#3b7ddd);color:var(--dsw-alias-label-primary-foreground,#fff)}
 .pp-btn--primary:hover{background:var(--dsw-alias-button-primary-hover,#2f6ec9)}
 .pp-btn--danger{color:var(--dsw-alias-state-error-primary,#b3261e);border-color:var(--dsw-alias-state-error-primary,rgba(179,38,30,.4))}
 .pp-manager__body{display:flex;flex:1;min-height:0}
-.pp-manager__list{width:220px;border-right:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));overflow:auto;padding:6px}
-.pp-manager__item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pp-manager__list{width:190px;flex:0 0 190px;border-right:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));overflow:auto;padding:4px 6px}
+.pp-manager__item{display:flex;flex-direction:column;align-items:flex-start;gap:0;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;font-size:12.5px;line-height:1.35;text-align:left;cursor:pointer}
 .pp-manager__item:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05))}
 .pp-manager__item--active{background:var(--dsw-alias-interactive-bg-active,rgba(59,125,221,.16))}
 .pp-manager__item-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
-.pp-manager__detail{flex:1;min-width:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
-.pp-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--dsw-alias-label-secondary,inherit)}
-.pp-actions{display:flex;gap:6px;flex-wrap:wrap}
+.pp-manager__detail{flex:1;min-width:0;overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+.pp-field{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--dsw-alias-label-secondary,inherit)}
+.pp-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .pp-section{border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));padding-top:8px;display:flex;flex-direction:column;gap:6px}
-.pp-sync{padding:8px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
-.pp-sync__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.pp-section__title{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-caption,rgba(0,0,0,.55));margin-top:6px}
+.pp-section__title{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-caption,rgba(0,0,0,.55));margin-top:4px}
+.pp-syncwrap{position:relative;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.pp-syncbar{display:flex;align-items:center;gap:6px;padding:7px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary,inherit);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff))}
+.pp-syncbar__dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2,rgba(0,0,0,.2));flex:none}
+.pp-syncbar__dot--on{background:var(--dsw-alias-state-success-primary,#1f9d55)}
+.pp-syncbar__label{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
+.pp-syncbar__state{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-caption,rgba(0,0,0,.5))}
+.pp-syncpanel{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));border-radius:10px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff));box-shadow:var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18));max-height:70vh;overflow:auto}
+.pp-sync__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .pp-variant{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
 .pp-variant--active .pp-link{font-weight:700}
 .pp-link{border:0;background:transparent;color:var(--dsw-alias-link,#3b7ddd);font:inherit;font-size:12px;cursor:pointer;padding:0;text-decoration:underline}

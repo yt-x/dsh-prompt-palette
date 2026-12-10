@@ -88,6 +88,7 @@ const React = {
 
 const captured = { components: {} };
 let server = { ok: true, rev: 0, entries: [], readonly: false };
+let syncStatus = { ok: true, configured: false };
 const posted = [];
 
 globalThis.window = {
@@ -126,7 +127,7 @@ globalThis.fetch = async (url, init) => {
     return { ok: true, status: 200, json: async () => ({ ok: true, action: 'in-sync', message: '一致' }) };
   }
   if (path.endsWith('/sync')) {
-    return { ok: true, status: 200, json: async () => ({ ok: true, configured: false }) };
+    return { ok: true, status: 200, json: async () => syncStatus };
   }
   return { ok: true, status: 200, json: async () => ({ ok: true }) };
 };
@@ -241,6 +242,7 @@ function notices(tree) {
 
 beforeEach(() => {
   posted.length = 0;
+  syncStatus = { ok: true, configured: false };
   server = { ok: true, rev: 1, entries: [entryFixture()], readonly: false };
 });
 
@@ -318,4 +320,27 @@ test('同步设置：未配置时“立即同步”不可点', async () => {
   const run = collect(page.tree, (node) => typeof node.props?.children === 'string' && node.props.children === 'sync.run')[0];
   assert.ok(run, '应渲染立即同步按钮');
   assert.equal(run.props.disabled, true, '未配置同步时按钮应禁用');
+});
+
+test('同步配置默认收起，点配置才展开', async () => {
+  syncStatus = { ok: true, configured: true, backend: 'webdav', baseRev: 41, lastSyncAt: null, hasPassword: true };
+  const page = mountManager();
+  await page.refresh();
+
+  const panels = () => collect(page.tree, byClass('pp-syncpanel'));
+  assert.equal(panels().length, 0, '已配置时不应常驻显示配置表单');
+  assert.ok(collect(page.tree, byClass('pp-syncbar')).length === 1, '底部应保留一行状态');
+
+  page.click(clickableWithText('sync.setup'));
+  assert.equal(collect(page.tree, byClass('pp-syncpanel')).length, 1, '点配置后应展开面板');
+
+  page.click(clickableWithText('sync.collapse'));
+  assert.equal(collect(page.tree, byClass('pp-syncpanel')).length, 0, '收起后应隐藏面板');
+});
+
+test('未配置同步时自动展开配置表单', async () => {
+  syncStatus = { ok: true, configured: false };
+  const page = mountManager();
+  await page.refresh();
+  assert.equal(collect(page.tree, byClass('pp-syncpanel')).length, 1, '首次使用应直接显示配置项');
 });
