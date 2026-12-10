@@ -87,7 +87,14 @@ window.__ModuleLoader__.load({
       'manager.dirtyVariant': '当前正文有未保存修改，先保存为新版本或恢复，再切换变体。',
       'manager.savedTo': '已保存到变体：{name}',
       'manager.switched': '当前编辑的是变体：{name}',
-      'sync.title': '云端同步（WebDAV）',
+      'sync.title': '云端同步',
+      'sync.backend': '同步方式',
+      'sync.backendWebdav': 'WebDAV（坚果云等）',
+      'sync.backendGist': 'GitHub Gist',
+      'sync.token': 'GitHub Token',
+      'sync.tokenKeep': '留空则沿用已保存的 Token',
+      'sync.gistId': 'Gist ID（可留空）',
+      'sync.gistIdHint': '留空则首次同步时自动新建私有 Gist',
       'sync.url': '服务器地址',
       'sync.user': '用户名',
       'sync.password': '应用密码',
@@ -647,7 +654,7 @@ window.__ModuleLoader__.load({
       const [notice, setNoticeState] = useState(null);
       const [conflictMode, setConflictMode] = useState('skip');
       const [sync, setSync] = useState({ configured: false, loading: true });
-      const [syncForm, setSyncForm] = useState({ baseUrl: '', username: '', password: '', remoteDir: '' });
+      const [syncForm, setSyncForm] = useState({ backend: 'webdav', baseUrl: '', username: '', password: '', remoteDir: '', token: '', gistId: '' });
       const [syncBusy, setSyncBusy] = useState(false);
       const [syncMessage, setSyncMessage] = useState(null);
       const fileRef = useRef(null);
@@ -664,10 +671,13 @@ window.__ModuleLoader__.load({
         if (!json.ok) return;
         setSync(json);
         setSyncForm((prev) => ({
+          backend: prev.backend === 'gist' || json.backend === 'gist' ? 'gist' : 'webdav',
           baseUrl: prev.baseUrl || json.baseUrl || 'https://dav.jianguoyun.com/dav',
           username: prev.username || json.username || '',
           password: prev.password,
           remoteDir: prev.remoteDir || json.remoteDir || '/dsh-prompt-palette',
+          token: prev.token,
+          gistId: prev.gistId || json.gistId || '',
         }));
       };
       useEffect(() => { loadSync().catch(() => {}); }, []);
@@ -686,7 +696,7 @@ window.__ModuleLoader__.load({
             return;
           }
           setSync(json);
-          setSyncForm((prev) => ({ ...prev, password: '' }));
+          setSyncForm((prev) => ({ ...prev, password: '', token: '' }));
           setSyncMessage(runtime.t('sync.saved'));
         } catch (error) {
           setSyncMessage(error.message || String(error));
@@ -958,20 +968,50 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pp-section pp-sync' },
           h('div', { className: 'pp-section__title' }, runtime.t('sync.title')),
           h('div', { className: 'pp-sync__grid' },
-            h('label', { className: 'pp-field' }, runtime.t('sync.url'),
-              h('input', { className: 'pp-input', value: syncForm.baseUrl, onChange: (e) => setSyncForm({ ...syncForm, baseUrl: e.target.value }) })),
-            h('label', { className: 'pp-field' }, runtime.t('sync.user'),
-              h('input', { className: 'pp-input', value: syncForm.username, onChange: (e) => setSyncForm({ ...syncForm, username: e.target.value }) })),
-            h('label', { className: 'pp-field' }, runtime.t('sync.password'),
-              h('input', {
-                className: 'pp-input',
-                type: 'password',
-                placeholder: sync.hasPassword ? runtime.t('sync.passwordKeep') : '',
-                value: syncForm.password,
-                onChange: (e) => setSyncForm({ ...syncForm, password: e.target.value }),
-              })),
-            h('label', { className: 'pp-field' }, runtime.t('sync.dir'),
-              h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
+            h('label', { className: 'pp-field' }, runtime.t('sync.backend'),
+              h('select', {
+                className: 'pp-input pp-select',
+                value: syncForm.backend,
+                onChange: (e) => setSyncForm({ ...syncForm, backend: e.target.value }),
+              },
+                h('option', { value: 'webdav' }, runtime.t('sync.backendWebdav')),
+                h('option', { value: 'gist' }, runtime.t('sync.backendGist')),
+              )),
+            syncForm.backend === 'gist'
+              ? h('label', { className: 'pp-field' }, runtime.t('sync.token'),
+                h('input', {
+                  className: 'pp-input',
+                  type: 'password',
+                  placeholder: sync.hasToken ? runtime.t('sync.tokenKeep') : 'ghp_...',
+                  value: syncForm.token,
+                  onChange: (e) => setSyncForm({ ...syncForm, token: e.target.value }),
+                }))
+              : h('label', { className: 'pp-field' }, runtime.t('sync.user'),
+                h('input', { className: 'pp-input', value: syncForm.username, onChange: (e) => setSyncForm({ ...syncForm, username: e.target.value }) })),
+            syncForm.backend === 'gist'
+              ? h('label', { className: 'pp-field' }, runtime.t('sync.gistId'),
+                h('input', {
+                  className: 'pp-input',
+                  placeholder: runtime.t('sync.gistIdHint'),
+                  value: syncForm.gistId,
+                  onChange: (e) => setSyncForm({ ...syncForm, gistId: e.target.value }),
+                }))
+              : h('label', { className: 'pp-field' }, runtime.t('sync.url'),
+                h('input', { className: 'pp-input', value: syncForm.baseUrl, onChange: (e) => setSyncForm({ ...syncForm, baseUrl: e.target.value }) })),
+            syncForm.backend === 'gist'
+              ? null
+              : h('label', { className: 'pp-field' }, runtime.t('sync.password'),
+                h('input', {
+                  className: 'pp-input',
+                  type: 'password',
+                  placeholder: sync.hasPassword ? runtime.t('sync.passwordKeep') : '',
+                  value: syncForm.password,
+                  onChange: (e) => setSyncForm({ ...syncForm, password: e.target.value }),
+                })),
+            syncForm.backend === 'gist'
+              ? null
+              : h('label', { className: 'pp-field' }, runtime.t('sync.dir'),
+                h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
           ),
           h('div', { className: 'pp-actions' },
             h('button', { type: 'button', className: 'pp-btn', onClick: saveSyncConfig, disabled: syncBusy }, runtime.t('sync.save')),

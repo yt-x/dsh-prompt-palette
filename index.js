@@ -14,6 +14,7 @@ import path from 'node:path';
 import { applyCommand, emptyLibrary, exportPayload, sanitizeLoadedLibrary } from './lib/model.js';
 import { validateSyncConfig, redactSyncConfig } from './lib/sync.js';
 import { WebDavClient } from './lib/webdav.js';
+import { GistClient } from './lib/gist.js';
 import { performSync } from './lib/sync-run.js';
 
 export const inject = ['webServer'];
@@ -354,8 +355,10 @@ export function apply(ctx) {
           if (parsed === undefined) return;
           const previous = syncStore.read();
           const candidate = { ...(parsed ?? {}) };
-          // 密码留空表示沿用已保存的密码，避免每次同步都要重新输入。
-          if ((!candidate.password || candidate.password === '') && previous?.password) {
+          // 凭据留空表示沿用已保存的值，避免每次同步都要重新输入。
+          if (candidate.backend === 'gist') {
+            if ((!candidate.token || candidate.token === '') && previous?.token) candidate.token = previous.token;
+          } else if ((!candidate.password || candidate.password === '') && previous?.password) {
             candidate.password = previous.password;
           }
           const checked = validateSyncConfig(candidate);
@@ -363,11 +366,11 @@ export function apply(ctx) {
             sendJson(res, 400, { ok: false, code: checked.code, message: checked.message });
             return;
           }
-          // 换了地址或账号，之前的同步基线失效，必须重新判定。
-          const sameTarget = previous
-            && previous.baseUrl === checked.config.baseUrl
-            && previous.username === checked.config.username
-            && previous.remoteDir === checked.config.remoteDir;
+          // 换了地址、账号或 Gist，之前的同步基线失效，必须重新判定。
+          const targetKey = (config) => (config.backend === 'gist'
+            ? `gist:${config.gistId ?? ''}`
+            : `${config.baseUrl}|${config.username}|${config.remoteDir}`);
+          const sameTarget = previous && targetKey(previous) === targetKey(checked.config);
           syncStore.write({
             ...checked.config,
             baseRev: sameTarget && Number.isInteger(previous.baseRev) ? previous.baseRev : null,
@@ -391,15 +394,18 @@ export function apply(ctx) {
             sendJson(res, 409, { ok: false, code: 'readonly', message: store.snapshot().reason || '当前为只读模式，不能同步' });
             return;
           }
-          const client = new WebDavClient({
-            baseUrl: config.baseUrl,
-            username: config.username,
-            password: config.password,
-            remoteDir: config.remoteDir,
-          });
+          const client = config.backend === 'gist'
+            ? new GistClient({ token: config.token, gistId: config.gistId })
+            : new WebDavClient({
+              baseUrl: config.baseUrl,
+              username: config.username,
+              password: config.password,
+              remoteDir: config.remoteDir,
+            });
           try {
             const result = await performSync({ store, config, client });
             syncStore.merge({
+              ...(result.configPatch ?? {}),
               baseRev: result.baseRev ?? config.baseRev ?? null,
               lastSyncAt: new Date().toISOString(),
               lastAction: result.action,

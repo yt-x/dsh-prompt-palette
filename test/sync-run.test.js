@@ -157,3 +157,18 @@ test('两侧一致 → 不请求上传', async () => {
   assert.equal(out.action, 'in-sync');
   assert.equal(remote.files.get(FILE).etag, 'same', '一致时不应重写远端');
 });
+
+test('Gist 首次上传后把新建的 Gist ID 回写给配置', async () => {
+  const storeStub = {
+    snapshot: () => ({ rev: 2 }),
+    rawText: () => '{"rev":2,"entries":[]}',
+  };
+  const clientStub = {
+    stat: async () => ({ exists: false, etag: null }),
+    ensureDir: async () => {},
+    put: async () => ({ etag: 'e1', remoteRef: 'gist99' }),
+  };
+  const out = await performSync({ store: storeStub, config: { backend: 'gist', baseRev: null }, client: clientStub });
+  assert.equal(out.action, 'push');
+  assert.equal(out.configPatch.gistId, 'gist99', '没有 gistId 时必须回写新建的 Gist');
+});

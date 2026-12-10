@@ -162,3 +162,36 @@ test('同步配置：非法地址被拒绝', async () => {
   assert.equal(bad.json.code, 'invalid-url');
   disposers.forEach((fn) => fn());
 });
+
+test('Gist 同步配置：Token 留空沿用已存值，响应与库文件都不含 Token', async () => {
+  const { routes, disposers } = boot();
+  const api = routes[0];
+  const token = 'ghp_testtoken0123456789abcdef';
+
+  const first = await request(api, 'POST', '/__prompt-palette/api/sync/config', { backend: 'gist', token });
+  assert.equal(first.status, 200);
+  assert.equal(first.json.backend, 'gist');
+  assert.equal(first.json.hasToken, true);
+  assert.ok(!JSON.stringify(first.json).includes(token), '响应里不能出现 Token');
+
+  const second = await request(api, 'POST', '/__prompt-palette/api/sync/config', { backend: 'gist', token: '' });
+  assert.equal(second.status, 200);
+  assert.equal(second.json.hasToken, true, '留空应沿用已保存的 Token');
+
+  const onDisk = JSON.parse(fs.readFileSync(path.join(home, 'storages', 'prompt-palette', 'sync.json'), 'utf8'));
+  assert.equal(onDisk.token, token);
+  const libraryText = fs.readFileSync(path.join(home, 'storages', 'prompt-palette', 'library.json'), 'utf8');
+  assert.ok(!libraryText.includes(token), '库文件里不得出现 Token');
+  disposers.forEach((fn) => fn());
+});
+
+test('Gist 配置缺 Token 时返回 missing-token', async () => {
+  const syncFile = path.join(home, 'storages', 'prompt-palette', 'sync.json');
+  if (fs.existsSync(syncFile)) fs.unlinkSync(syncFile);
+  const { routes, disposers } = boot();
+  const api = routes[0];
+  const bad = await request(api, 'POST', '/__prompt-palette/api/sync/config', { backend: 'gist', token: '' });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.code, 'missing-token');
+  disposers.forEach((fn) => fn());
+});
