@@ -110,6 +110,15 @@ window.__ModuleLoader__.load({
       'sync.setup': '配置',
       'sync.collapse': '收起',
       'sync.conflictHint': '两侧都有改动时会停下来，只备份不覆盖，由你决定保留哪一份。',
+      'sync.guideShow': '怎么获取？',
+      'sync.guideHide': '收起指引',
+      'sync.guideGist1': '打开 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)。',
+      'sync.guideGist2': 'Generate new token (classic)，勾选 gist 权限后生成。',
+      'sync.guideGist3': '复制生成的 ghp_… 填到上方 Token；Gist ID 留空即可。',
+      'sync.guideGist4': '保存配置后点“立即同步”，会自动创建私有 Gist 并回写 ID。',
+      'sync.guideDav1': '坚果云 → 账户信息 → 安全选项 → 添加应用密码。',
+      'sync.guideDav2': '地址填 https://dav.jianguoyun.com/dav，用户名填坚果云账号。',
+      'sync.guideDav3': '应用密码填上一步生成的那串（不是登录密码）；远端目录可留默认。',
     };
     const en = Object.fromEntries(Object.keys(zh).map((key) => [key, key]));
 
@@ -660,6 +669,7 @@ window.__ModuleLoader__.load({
       const [syncBusy, setSyncBusy] = useState(false);
       const [syncMessage, setSyncMessage] = useState(null);
       const [syncOpen, setSyncOpen] = useState(false);
+      const [guideOpen, setGuideOpen] = useState(false);
       const fileRef = useRef(null);
       const noticeRef = useRef(false);
       const setNotice = (value) => {
@@ -978,7 +988,7 @@ window.__ModuleLoader__.load({
                 h('select', {
                   className: 'pp-input pp-select',
                   value: syncForm.backend,
-                  onChange: (e) => setSyncForm({ ...syncForm, backend: e.target.value }),
+                  onChange: (e) => { setSyncForm({ ...syncForm, backend: e.target.value }); setGuideOpen(false); },
                 },
                   h('option', { value: 'webdav' }, runtime.t('sync.backendWebdav')),
                   h('option', { value: 'gist' }, runtime.t('sync.backendGist')),
@@ -1020,6 +1030,28 @@ window.__ModuleLoader__.load({
                   h('input', { className: 'pp-input', value: syncForm.remoteDir, onChange: (e) => setSyncForm({ ...syncForm, remoteDir: e.target.value }) })),
             ),
             syncMessage ? h('div', { className: 'pp-message pp-message--inline' }, syncMessage) : null,
+            h('div', { className: 'pp-guide' },
+              h('button', {
+                type: 'button',
+                className: 'pp-link pp-link--muted',
+                onClick: () => setGuideOpen(!guideOpen),
+              }, guideOpen ? runtime.t('sync.guideHide') : runtime.t('sync.guideShow')),
+              guideOpen
+                ? h('ol', { className: 'pp-guide__list' },
+                  ...(syncForm.backend === 'gist'
+                    ? [
+                      runtime.t('sync.guideGist1'),
+                      runtime.t('sync.guideGist2'),
+                      runtime.t('sync.guideGist3'),
+                      runtime.t('sync.guideGist4'),
+                    ]
+                    : [
+                      runtime.t('sync.guideDav1'),
+                      runtime.t('sync.guideDav2'),
+                      runtime.t('sync.guideDav3'),
+                    ]).map((line, i) => h('li', { key: String(i) }, line)))
+                : null,
+            ),
             h('div', { className: 'pp-actions' },
               h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: saveSyncConfig, disabled: syncBusy }, runtime.t('sync.save')),
               h('button', { type: 'button', className: 'pp-btn', onClick: runSync, disabled: syncBusy || !sync.configured }, runtime.t('sync.run')),
@@ -1099,6 +1131,8 @@ window.__ModuleLoader__.load({
 .pp-syncbar__state{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-caption,rgba(0,0,0,.5))}
 .pp-syncpanel{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.14));border-radius:10px;background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff));box-shadow:var(--dsw-elevation-panel,0 12px 32px rgba(0,0,0,.18));max-height:70vh;overflow:auto}
 .pp-sync__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.pp-guide{display:flex;flex-direction:column;gap:4px}
+.pp-guide__list{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:11.5px;line-height:1.5;color:var(--dsw-alias-label-secondary,inherit)}
 .pp-variant{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
 .pp-variant--active .pp-link{font-weight:700}
 .pp-link{border:0;background:transparent;color:var(--dsw-alias-link,#3b7ddd);font:inherit;font-size:12px;cursor:pointer;padding:0;text-decoration:underline}

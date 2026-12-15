@@ -344,3 +344,21 @@ test('未配置同步时自动展开配置表单', async () => {
   await page.refresh();
   assert.equal(collect(page.tree, byClass('pp-syncpanel')).length, 1, '首次使用应直接显示配置项');
 });
+
+test('同步指引按后端显示对应步骤', async () => {
+  const page = mountManager();
+  await page.refresh();
+
+  page.click(clickableWithText('sync.guideShow'));
+  const webdavSteps = collect(page.tree, (node) => node.type === 'li').map((n) => n.props.children);
+  assert.ok(webdavSteps.includes('sync.guideDav1'), 'WebDAV 后端应显示坚果云应用密码步骤');
+
+  const select = collect(page.tree, (node) => node.type === 'select' && node.props.value === 'webdav')[0];
+  select.props.onChange({ target: { value: 'gist' } });
+  page.render();
+  assert.equal(collect(page.tree, (node) => node.type === 'li').length, 0, '切换后端后指引应收起');
+
+  page.click(clickableWithText('sync.guideShow'));
+  const gistSteps = collect(page.tree, (node) => node.type === 'li').map((n) => n.props.children);
+  assert.ok(gistSteps.includes('sync.guideGist1'), 'Gist 后端应显示 Token 获取步骤');
+});
