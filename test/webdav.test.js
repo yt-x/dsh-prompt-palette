@@ -9,6 +9,8 @@ const state = {
   files: new Map(), // path -> { text, etag, mtime }
   seq: 0,
   requests: [],
+  putIfMatch: [],
+  looseIfMatch: false,
   password: 'app-pass',
 };
 
@@ -66,8 +68,9 @@ before(async () => {
     }
 
     if (req.method === 'PUT') {
-      const ifMatch = (req.headers['if-match'] ?? '').replace(/"/g, '');
-      if (ifMatch && (!file || ifMatch !== file.etag)) {
+      state.putIfMatch.push(req.headers['if-match'] ?? null);
+      const ifMatch = (req.headers['if-match'] ?? '').replace(/^W\//, '').replace(/"/g, '');
+      if (!state.looseIfMatch && ifMatch && (!file || ifMatch !== file.etag)) {
         res.statusCode = 412;
         res.end('precondition failed');
         return;
@@ -185,4 +188,15 @@ test('中文与空格的远端目录会被逐段编码', async () => {
 test('上级目录不存在（409）按“不存在”处理，不当作错误', async () => {
   const out = await client({ remoteDir: '/missing-parent' }).stat('library.json');
   assert.equal(out.exists, false);
+});
+
+test('裸 ETag 原样回传，不补引号；带引号的保持带引号', async () => {
+  const c = client();
+  state.putIfMatch.length = 0;
+  state.looseIfMatch = true;
+  await c.put('dsh-prompt-palette/library.json', '{"rev":1,"entries":[]}', { ifMatch: 'bareEtag123' });
+  await c.put('dsh-prompt-palette/library.json', '{"rev":2,"entries":[]}', { ifMatch: '"quotedEtag456"' });
+  await c.put('dsh-prompt-palette/library.json', '{"rev":3,"entries":[]}', { ifMatch: 'W/"weakEtag789"' });
+  assert.deepEqual(state.putIfMatch, ['bareEtag123', '"quotedEtag456"', '"weakEtag789"']);
+  state.looseIfMatch = false;
 });
