@@ -37,7 +37,8 @@ before(async () => {
 
     if (req.method === 'PROPFIND') {
       if (!file) {
-        res.statusCode = 404;
+        // 真实 WebDAV（坚果云）在上级目录不存在时对 PROPFIND 返回 409
+        res.statusCode = url.pathname.includes('/missing-parent/') ? 409 : 404;
         res.end();
         return;
       }
@@ -179,4 +180,9 @@ test('中文与空格的远端目录会被逐段编码', async () => {
   assert.ok(encoded, '应发出 PUT 请求');
   assert.match(encoded, /%E6%88%91%E7%9A%84%E5%9D%9A%E6%9E%9C%E4%BA%91/, '中文目录应被百分号编码');
   assert.match(encoded, /Prompt%20%E5%BA%93/, '空格应编码为 %20');
+});
+
+test('上级目录不存在（409）按“不存在”处理，不当作错误', async () => {
+  const out = await client({ remoteDir: '/missing-parent' }).stat('library.json');
+  assert.equal(out.exists, false);
 });
