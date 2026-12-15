@@ -221,6 +221,7 @@ Tab 面板只负责查找和选择，不承担完整管理功能。
 | AC-35 | 远端在读取后被修改时写入被拒绝并判定冲突 | `test/gist.test.js`「ETag 过期时上传被判定为 precondition-failed」 |
 | AC-36 | GitHub Token 不出现在接口响应、库文件与导出内容中 | `test/host.test.js`「Gist 同步配置：Token 留空沿用已存值…」；`test/gist.test.js`「Gist 配置摘要不含 Token」 |
 | AC-37 | 已配置同步时管理页不常驻显示配置表单，点“配置”展开、点“收起”折叠；未配置时自动展开 | `test/client-manager.test.js`「同步配置默认收起，点配置才展开」「未配置同步时自动展开配置表单」 |
+| AC-38 | Gist 推送使用原始弱 ETag 预检，正常写入不误判冲突 | `test/gist.test.js`「原始弱 ETag 能通过预检，写入不误判冲突」 |
 
 ## 11. 相关记录
 

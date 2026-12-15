@@ -43,7 +43,7 @@ before(async () => {
         res.end('{"message":"Not Found"}');
         return;
       }
-      const etag = `"${gist.etag}"`;
+      const etag = `W/"${gist.etag}"`;
       if (req.headers['if-none-match'] === etag) {
         res.statusCode = 304;
         res.end();
@@ -83,7 +83,7 @@ before(async () => {
         const content = body.files['library.json'].content;
         state.gists.set(id, { etag: nextEtag(), files: { 'library.json': { content } } });
         res.statusCode = 201;
-        res.setHeader('etag', `"${state.gists.get(id).etag}"`);
+        res.setHeader('etag', `W/"${state.gists.get(id).etag}"`);
         res.end(JSON.stringify({ id }));
         return;
       }
@@ -98,7 +98,7 @@ before(async () => {
         gist.files['library.json'].content = body.files['library.json'].content;
         gist.etag = nextEtag();
         res.statusCode = 200;
-        res.setHeader('etag', `"${gist.etag}"`);
+        res.setHeader('etag', `W/"${gist.etag}"`);
         res.end(JSON.stringify({ id }));
         return;
       }
@@ -191,4 +191,15 @@ test('Gist 配置摘要不含 Token', () => {
   assert.ok(!text.includes('ghp_abcdefghijklmnopqrstuvwx'), '摘要里不能出现 Token');
   assert.equal(redactSyncConfig(ok.config).hasToken, true);
   assert.equal(redactSyncConfig(ok.config).gistId, 'abc123def456');
+});
+
+test('原始弱 ETag 能通过预检，写入不误判冲突', async () => {
+  const c = client();
+  const first = await c.put('{"rev":1,"entries":[]}', {});
+  assert.match(first.etagRaw, /^W\//, 'GitHub 返回的是弱 ETag');
+
+  const second = await c.put('{"rev":2,"entries":[]}', { ifMatch: first.etagRaw });
+  const content = state.gists.get(c.gistId).files['library.json'].content;
+  assert.equal(JSON.parse(content).rev, 2, '带原始弱 ETag 时应正常写入');
+  assert.ok(second.etagRaw);
 });
