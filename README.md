@@ -37,6 +37,8 @@ DSH Desktop 的 `desktop` Profile 由应用独占管理，命令行 `dsh plugin 
 
 ### GitHub Gist
 
+（0.2.9 新增，已有自动化测试，尚未真机验证。）
+
 不需要文件夹，也不需要事先建文件：
 
 1. 建 Token：classic token 勾选 `gist`；fine-grained token 选 Gists 的 read/write。

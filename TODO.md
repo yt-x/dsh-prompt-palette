@@ -13,17 +13,17 @@
 
 ## 当前状态
 
-代码版本 `0.2.9`，已发布 `dsh-prompt-palette@0.2.8`（npm `latest=0.2.8`，GitHub tag 至 `v0.2.8`）。`0.2.4`–`0.2.8` 修交互；`0.2.9` 新增云端同步：WebDAV（坚果云）与 GitHub Gist 两种后端、整库快照、条件写与冲突副本。`node --test` 85 项通过；坚果云往返已通过；同步面板已有按后端的获取指引；Gist 待实测。私人包在仓库外。
+代码版本 `0.2.9`，待发布（npm 上 `latest=0.2.8`，GitHub tag 至 `v0.2.9`）。`0.2.9` 新增云端同步：WebDAV（已真机验证）与 Gist（仅自动化测试）、整库快照、条件写、冲突副本、按后端指引。`node --test` 85 项通过。私人包在仓库外。
 
 ## 下一步
 
-1. 【同步】Gist 往返实测 —— Token 填入、Gist ID 留空，自动建私有 Gist 并回写 ID；验证方式：GitHub 见到该 gist，第二台可拉回。
-2. 【同步】两台物理设备验证 —— 第二台装 0.2.9 配同一坚果云账号拉取；验证方式：两台条目与 rev 一致。
-3. 【同步】冲突解决界面 —— 冲突后管理页可选保留本地/远端；验证方式：GUI 操作，无需手动导入。
-4. 【同步】S3 兼容后端 —— 用条件写 PUT 上传快照；验证方式：`test/sync-s3.test.js` + 对象存储实测。
-5. 【发布】Gist 与物理双机验证通过后 `npm publish` 0.2.9 —— 验证：registry `latest=0.2.9`。
+1. 【发布】用户 `npm login` 后执行 `npm publish --access public` 发 0.2.9 —— 验证：registry `latest=0.2.9`。
+2. 【同步】Gist 真机往返实测 —— Token 填入、Gist ID 留空，确认自动建私有 Gist 并回写 ID；验证方式：GitHub 见到该 gist，第二台可拉回。
+3. 【同步】两台物理设备验证 —— 第二台装 0.2.9 配同一坚果云账号拉取；验证方式：两台条目与 rev 一致。
+4. 【同步】冲突解决界面 —— 冲突后管理页可选保留本地/远端；验证方式：GUI 操作，无需手动导入。
+5. 【同步】S3 兼容后端 —— 用条件写 PUT 上传快照；验证方式：`test/sync-s3.test.js` + 对象存储实测。
 6. 【内容】核对作者原文与私下使用边界 —— OpenCLI 可用后 `weixin download` 比对仓库外 JSON，确认制品不含原文。
 
 ## 阻塞
 
-Gist 实测需用户在本机填 Token；`npm publish` 需用户本机执行（2FA）。作者原文公开再分发许可未获得，保持不内置。
+`npm publish` 卡在登录态：`.npmrc` token 失效（whoami 401、publish 404），需用户 `npm login`。Gist 真机实测需用户在本机填 Token。作者原文公开再分发许可未获得，保持不内置。
