@@ -126,6 +126,10 @@ globalThis.fetch = async (url, init) => {
     posted.push({ syncRun: true });
     return { ok: true, status: 200, json: async () => ({ ok: true, action: 'in-sync', message: '一致' }) };
   }
+  if (path.endsWith('/sync/resolve')) {
+    posted.push({ syncResolve: JSON.parse(init.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, action: 'push', message: '已保留本地' }) };
+  }
   if (path.endsWith('/sync')) {
     return { ok: true, status: 200, json: async () => syncStatus };
   }
@@ -361,4 +365,23 @@ test('同步指引按后端显示对应步骤', async () => {
   page.click(clickableWithText('sync.guideShow'));
   const gistSteps = collect(page.tree, (node) => node.type === 'li').map((n) => n.props.children);
   assert.ok(gistSteps.includes('sync.guideGist1'), 'Gist 后端应显示 Token 获取步骤');
+});
+
+test('冲突时显示保留本地/保留远端按钮，点击提交选择', async () => {
+  syncStatus = { ok: true, configured: true, backend: 'webdav', lastAction: 'conflict', conflictLocal: 72, conflictRemote: 56, baseRev: 53 };
+  const page = mountManager();
+  await page.refresh();
+
+  assert.ok(collect(page.tree, byClass('pp-conflictbar')).length === 1, '冲突时应显示冲突条');
+  page.click(clickableWithText('sync.keepLocal'));
+  await page.refresh();
+  const call = posted.filter((item) => item.syncResolve)[0];
+  assert.ok(call, '应提交一次冲突处理');
+  assert.equal(call.syncResolve.choice, 'local');
+
+  page.click(clickableWithText('sync.keepRemote'));
+  await page.refresh();
+  const calls = posted.filter((item) => item.syncResolve);
+  assert.equal(calls.length, 2, '保留远端也应提交');
+  assert.equal(calls[1].syncResolve.choice, 'remote');
 });

@@ -15,7 +15,7 @@ import { applyCommand, emptyLibrary, exportPayload, sanitizeLoadedLibrary } from
 import { validateSyncConfig, redactSyncConfig } from './lib/sync.js';
 import { WebDavClient } from './lib/webdav.js';
 import { GistClient } from './lib/gist.js';
-import { performSync } from './lib/sync-run.js';
+import { performSync, resolveSyncConflict } from './lib/sync-run.js';
 
 export const inject = ['webServer'];
 
@@ -410,6 +410,8 @@ export function apply(ctx) {
               lastSyncAt: new Date().toISOString(),
               lastAction: result.action,
               lastMessage: result.message,
+              conflictLocal: result.action === 'conflict' ? result.conflictLocal ?? null : null,
+              conflictRemote: result.action === 'conflict' ? result.conflictRemote ?? null : null,
             });
             sendJson(res, 200, {
               ok: result.action !== 'conflict' && result.action !== 'error',
@@ -424,6 +426,53 @@ export function apply(ctx) {
               code: error.code || 'sync-failed',
               message: error.message,
             });
+          }
+          return;
+        }
+        if (req.method === 'POST' && route === '/sync/resolve') {
+          if (!isJson(req)) {
+            sendJson(res, 415, { ok: false, code: 'unsupported-media-type', message: '请求体必须是 application/json' });
+            return;
+          }
+          const parsed = await parseJsonBody(req, res);
+          if (parsed === undefined) return;
+          const config = syncStore.read();
+          if (!config) {
+            sendJson(res, 400, { ok: false, code: 'not-configured', message: '还没有配置同步' });
+            return;
+          }
+          if (store.snapshot().readonly) {
+            sendJson(res, 409, { ok: false, code: 'readonly', message: store.snapshot().reason || '当前为只读模式，不能同步' });
+            return;
+          }
+          const client = config.backend === 'gist'
+            ? new GistClient({ token: config.token, gistId: config.gistId })
+            : new WebDavClient({
+              baseUrl: config.baseUrl,
+              username: config.username,
+              password: config.password,
+              remoteDir: config.remoteDir,
+            });
+          try {
+            const result = await resolveSyncConflict({ store, config, client, choice: parsed?.choice });
+            syncStore.merge({
+              ...(result.configPatch ?? {}),
+              baseRev: result.baseRev ?? config.baseRev ?? null,
+              lastSyncAt: new Date().toISOString(),
+              lastAction: result.action,
+              lastMessage: result.message,
+              conflictLocal: result.action === 'conflict' ? result.conflictLocal ?? null : null,
+              conflictRemote: result.action === 'conflict' ? result.conflictRemote ?? null : null,
+            });
+            sendJson(res, 200, {
+              ok: result.action !== 'conflict' && result.action !== 'error',
+              ...result,
+              localRev: store.snapshot().rev,
+              ...redactSyncConfig(syncStore.read()),
+            });
+          } catch (error) {
+            syncStore.merge({ lastSyncAt: new Date().toISOString(), lastAction: 'error', lastMessage: error.message });
+            sendJson(res, 400, { ok: false, code: error.code || 'sync-failed', message: error.message });
           }
           return;
         }

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import { LibraryStore } from '../index.js';
 import { WebDavClient } from '../lib/webdav.js';
-import { performSync } from '../lib/sync-run.js';
+import { performSync, resolveSyncConflict } from '../lib/sync-run.js';
 
 const remote = { files: new Map(), seq: 0, forceConflictOnPut: false };
 let server;
@@ -171,4 +171,31 @@ test('Gist 首次上传后把新建的 Gist ID 回写给配置', async () => {
   const out = await performSync({ store: storeStub, config: { backend: 'gist', baseRev: null }, client: clientStub });
   assert.equal(out.action, 'push');
   assert.equal(out.configPatch.gistId, 'gist99', '没有 gistId 时必须回写新建的 Gist');
+});
+
+test('冲突解决：保留本地 → 用本地覆盖远端', async () => {
+  remote.files.set(FILE, { text: JSON.stringify({ schemaVersion: 1, rev: 9, updatedAt: 'x', entries: [{ id: 'remote' }] }), etag: 'r9' });
+  const store = makeStore(8, [{ id: 'local' }]);
+  const out = await resolveSyncConflict({ store, config: { baseRev: 6 }, client: client(), choice: 'local' });
+  store.dispose();
+
+  assert.equal(out.action, 'push');
+  const sent = JSON.parse(remote.files.get(FILE).text);
+  assert.equal(sent.rev, 8);
+  assert.equal(sent.entries[0].id, 'local');
+});
+
+test('冲突解决：保留远端 → 覆盖本地并备份旧库', async () => {
+  remote.files.set(FILE, { text: JSON.stringify({ schemaVersion: 1, rev: 9, updatedAt: 'x', entries: [{ id: 'remote' }] }), etag: 'r9' });
+  const store = makeStore(8, [{ id: 'local' }]);
+  const out = await resolveSyncConflict({ store, config: { baseRev: 6 }, client: client(), choice: 'remote' });
+  const snapshot = store.snapshot();
+  store.dispose();
+
+  assert.equal(out.action, 'pull');
+  assert.equal(snapshot.rev, 9);
+  assert.equal(snapshot.entries[0].id, 'remote');
+  const dir = path.join(workdir, 'storages', 'prompt-palette');
+  const backups = fs.readdirSync(dir).filter((name) => name.startsWith('library.before-pull-'));
+  assert.equal(backups.length, 1, '覆盖本地前应留备份');
 });

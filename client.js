@@ -110,6 +110,9 @@ window.__ModuleLoader__.load({
       'sync.setup': '配置',
       'sync.collapse': '收起',
       'sync.conflictHint': '两侧都有改动时会停下来，只备份不覆盖，由你决定保留哪一份。',
+      'sync.resolveHint': '两侧都有改动，选一个保留哪份。',
+      'sync.keepLocal': '保留本地',
+      'sync.keepRemote': '保留远端',
       'sync.guideShow': '怎么获取？',
       'sync.guideHide': '收起指引',
       'sync.guideGist1': '打开 GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)。',
@@ -720,6 +723,25 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const resolveConflict = async (choice) => {
+        setSyncBusy(true);
+        setSyncMessage(null);
+        try {
+          const { json } = await api('/sync/resolve', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ choice }),
+          });
+          setSyncMessage(json.message || json.code || '已处理');
+          if (json.action === 'pull') await loadState();
+          await loadSync();
+        } catch (error) {
+          setSyncMessage(error.message || String(error));
+        } finally {
+          setSyncBusy(false);
+        }
+      };
+
       const runSync = async () => {
         setSyncBusy(true);
         setSyncMessage(null);
@@ -981,6 +1003,14 @@ window.__ModuleLoader__.load({
           detail,
         ),
         h('div', { className: 'pp-syncwrap' },
+          sync.lastAction === 'conflict'
+            ? h('div', { className: 'pp-conflictbar' },
+              h('span', { className: 'pp-conflictbar__text' },
+                `本地 rev ${sync.conflictLocal ?? data.rev} / 远端 rev ${sync.conflictRemote ?? '?'}：${runtime.t('sync.resolveHint')}`),
+              h('button', { type: 'button', className: 'pp-btn pp-btn--primary', onClick: () => resolveConflict('local'), disabled: syncBusy }, runtime.t('sync.keepLocal')),
+              h('button', { type: 'button', className: 'pp-btn', onClick: () => resolveConflict('remote'), disabled: syncBusy }, runtime.t('sync.keepRemote')),
+            )
+            : null,
           syncOpen ? h('div', { className: 'pp-syncpanel' },
             h('div', { className: 'pp-section__title' }, runtime.t('sync.title')),
             h('div', { className: 'pp-sync__grid' },
@@ -1124,6 +1154,8 @@ window.__ModuleLoader__.load({
 .pp-section{border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));padding-top:8px;display:flex;flex-direction:column;gap:6px}
 .pp-section__title{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-caption,rgba(0,0,0,.55));margin-top:4px}
 .pp-syncwrap{position:relative;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08))}
+.pp-conflictbar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--dsw-alias-state-warn-tertiary,rgba(214,140,20,.14));color:var(--dsw-alias-state-warn-label,inherit);font-size:11.5px;border-top:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));flex-wrap:wrap}
+.pp-conflictbar__text{flex:1;min-width:120px;line-height:1.4}
 .pp-syncbar{display:flex;align-items:center;gap:6px;padding:7px 10px;font-size:11.5px;color:var(--dsw-alias-label-secondary,inherit);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-base,#fff))}
 .pp-syncbar__dot{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-border-l2,rgba(0,0,0,.2));flex:none}
 .pp-syncbar__dot--on{background:var(--dsw-alias-state-success-primary,#1f9d55)}
